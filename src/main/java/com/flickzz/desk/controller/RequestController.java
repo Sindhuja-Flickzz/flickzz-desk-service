@@ -34,11 +34,11 @@ public class RequestController {
     @Autowired
     private RequestApproverService requestApproverService;
 
-    @GetMapping("/number/{requestType}")
-    public ResponseEntity<FlickzzDeskResponse> getRequestNumber(@PathVariable String requestType) {
+    @GetMapping("/number/{workItemId}/{orgId}")
+    public ResponseEntity<FlickzzDeskResponse> getRequestNumber(@PathVariable Long workItemId, @PathVariable Long orgId) {
         log.info(generateLog(ENTRY, this.getClass().getName()));
 
-        String requestNumber = requestService.getRequestNumber(requestType);
+        String requestNumber = requestService.getRequestNumber(workItemId, orgId);
 
         log.info(generateLog(EXIT, this.getClass().getName()));
         return handleSuccessResponse(FETCH_SUCCESS, getDescription(FETCH_SUCCESS.getDescription(), REQUEST_NUMBER),

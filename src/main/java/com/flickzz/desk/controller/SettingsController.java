@@ -119,6 +119,19 @@ public class SettingsController {
                 response);
     }
 
+    @GetMapping("work/item/child/{workItemId}/{orgId}")
+    public ResponseEntity<FlickzzDeskResponse> getChildWorkItem(
+            @PathVariable Long workItemId,
+            @PathVariable Long orgId) {
+        log.info(generateLog(ENTRY, this.getClass().getName()));
+
+        WorkItemVO response = settingsService.getChildWorkItem(workItemId, orgId);
+
+        log.info(generateLog(EXIT, this.getClass().getName()));
+        return handleSuccessResponse(FETCH_SUCCESS, getDescription(FETCH_SUCCESS.getDescription(), WORK_ITEM),
+                response);
+    }
+
     @GetMapping("field/type/list/{orgId}")
     public ResponseEntity<FlickzzDeskResponse> listFieldTypes(@PathVariable String orgId) {
         log.info(generateLog(ENTRY, this.getClass().getName()));

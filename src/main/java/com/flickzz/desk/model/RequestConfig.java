@@ -56,6 +56,10 @@ public class RequestConfig {
     @JoinColumn(name = "COMPANY_ID", foreignKey = @ForeignKey(name = "FK_REQUEST_CONFIG_COMPANY"), nullable = false)
     private CompanyMaster company;
 
+    @ManyToOne
+    @JoinColumn(name = "WORK_ITEM_ID", foreignKey = @ForeignKey(name = "FK_REQUEST_CONFIG_WORK_ITEM"), nullable = false)
+    private WorkItem workItem;
+
     @Builder.Default
     @Column(name = "IS_ACTIVE")
     private Boolean isActive = true;

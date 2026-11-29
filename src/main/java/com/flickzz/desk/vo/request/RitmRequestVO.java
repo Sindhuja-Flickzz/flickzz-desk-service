@@ -47,6 +47,9 @@ public class RitmRequestVO implements Serializable {
     private Boolean isUpdaterAdmin;
     private String requestType;
     private Long requestTypeId;
+    private Long workItemId;
+    @JsonAlias("workItem")
+    private String workItemCode;
     private String location;
     private String availabilityTime;
     private String currentTime;

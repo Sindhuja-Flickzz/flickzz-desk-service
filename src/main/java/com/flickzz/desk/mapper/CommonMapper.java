@@ -310,12 +310,34 @@ public class CommonMapper {
         if (requestConfig == null) {
             return null;
         }
-        return RequestConfigVO.builder().configId(requestConfig.getConfigId())
+        return RequestConfigVO.builder().configId(requestConfig.getConfigId()).workItem(toWorkItemVO(requestConfig.getWorkItem()))
                 .requestType(requestConfig.getRequestType()).requestPrefix(requestConfig.getRequestPrefix())
                 .revision(requestConfig.getRevision()).rangeFrom(requestConfig.getRangeFrom()).callHorizonPercentage(requestConfig.getCallHorizonPercentage())
                 .callHorizonDays(requestConfig.getCallHorizonDays()).rangeTo(requestConfig.getRangeTo()).calculateBackward(requestConfig.getCalculateBackward())
                 .createdBy(requestConfig.getCreatedBy()).isCreatedByAdmin(requestConfig.getIsCreatorAdmin()).isActive(requestConfig.getIsActive() != null ? requestConfig.getIsActive() : false)
                 .isEnabled(requestConfig.getIsEnabled() != null ? requestConfig.getIsEnabled() : false).updatedBy(requestConfig.getUpdatedBy()).isUpdatedByAdmin(requestConfig.getIsUpdaterAdmin()).build();
+    }
+
+    public WorkItemVO toWorkItemVO(WorkItem workItem) {
+        if (workItem == null) {
+            return null;
+        }
+        return WorkItemVO.builder()
+                .itemId(workItem.getItemId())
+                .code(workItem.getCode())
+                .description(workItem.getDescription())
+                .isParent(workItem.getIsParent())
+                .isServiceRequest(workItem.getIsServiceRequest())
+                .parentItem(workItem.getParentItem() != null
+                        ? WorkItemVO.builder().itemId(workItem.getParentItem().getItemId())
+                        .code(workItem.getParentItem().getCode()).build()
+                        : null)
+                .isActive(workItem.getIsActive())
+                .createdBy(workItem.getCreatedBy())
+                .updatedBy(workItem.getUpdatedBy())
+                .isCreatedByAdmin(workItem.getIsCreatorAdmin())
+                .isUpdatedByAdmin(workItem.getIsUpdaterAdmin())
+                .build();
     }
 
     public List<RequestTypeMasterVO> toRequestTypeMasterVOList(List<RequestTypeMaster> requestTypes) {
@@ -1520,28 +1542,6 @@ public class CommonMapper {
                 .uploadedAt(ticketAttachment.getUploadedAt())
                 .deletedBy(ticketAttachment.getDeletedBy())
                 .deletedAt(ticketAttachment.getDeletedAt())
-                .build();
-    }
-
-    public WorkItemVO toWorkItemVO(WorkItem workItem) {
-        if (workItem == null) {
-            return null;
-        }
-        return WorkItemVO.builder()
-                .itemId(workItem.getItemId())
-                .code(workItem.getCode())
-                .description(workItem.getDescription())
-                .isParent(workItem.getIsParent())
-                .isServiceRequest(workItem.getIsServiceRequest())
-                .parentItem(workItem.getParentItem() != null
-                        ? WorkItemVO.builder().itemId(workItem.getParentItem().getItemId())
-                        .code(workItem.getParentItem().getCode()).build()
-                        : null)
-                .isActive(workItem.getIsActive())
-                .createdBy(workItem.getCreatedBy())
-                .updatedBy(workItem.getUpdatedBy())
-                .isCreatedByAdmin(workItem.getIsCreatorAdmin())
-                .isUpdatedByAdmin(workItem.getIsUpdaterAdmin())
                 .build();
     }
 

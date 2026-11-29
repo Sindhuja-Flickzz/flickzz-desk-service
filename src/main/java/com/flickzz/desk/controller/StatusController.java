@@ -49,11 +49,11 @@ public class StatusController {
         return handleSuccessResponse(FETCH_SUCCESS, getDescription(FETCH_SUCCESS.getDescription(), "RITM status"), statuses);
     }
 
-    @GetMapping("/get/active/{requestType}/{orgId}")
-    public ResponseEntity<FlickzzDeskResponse> getActiveStatus(@PathVariable("orgId") Long orgId, @PathVariable("requestType") String requestType) {
+    @GetMapping("/get/active/{workItemId}/{orgId}")
+    public ResponseEntity<FlickzzDeskResponse> getActiveStatus(@PathVariable("orgId") Long orgId, @PathVariable("workItemId") Long workItemId) {
         log.info(generateLog(ENTRY, this.getClass().getName()));
 
-        List<StatusMasterVO> statuses = statusService.getStatusByOrgId(orgId, requestType, ACTIVE);
+        List<StatusMasterVO> statuses = statusService.getStatusByOrgId(orgId, workItemId, ACTIVE);
 
         log.info(generateLog(EXIT, this.getClass().getName()));
         return handleSuccessResponse(FETCH_SUCCESS, getDescription(FETCH_SUCCESS.getDescription(), "RITM status"), statuses);

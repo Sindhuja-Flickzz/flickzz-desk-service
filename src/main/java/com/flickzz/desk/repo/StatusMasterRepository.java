@@ -28,6 +28,9 @@ public interface StatusMasterRepository extends JpaRepository<StatusMaster, Long
 
     Optional<StatusMaster> findFirstByCompanyCompanyIdAndIsActiveTrueOrderBySequenceNoAsc(Long companyId);
 
+    Optional<StatusMaster> findFirstByCompany_CompanyIdAndWorkItem_ItemIdAndIsActiveTrueOrderBySequenceNoAsc(
+            Long companyId, Long workItemId);
+
     Optional<StatusMaster> findFirstByCompany_CompanyIdAndSequenceNoGreaterThanAndIsActiveTrueOrderBySequenceNoAsc(Long companyId, Integer currentSequenceNo);
 
     Optional<StatusMaster> findFirstByCompany_CompanyIdAndSequenceNoAndIsActiveTrue(Long companyId, Integer sequenceNo);
@@ -37,4 +40,6 @@ public interface StatusMasterRepository extends JpaRepository<StatusMaster, Long
     List<StatusMaster> findByCompanyCompanyIdAndWorkItemCodeOrderBySequenceNoAsc(Long orgId, String requestType);
 
     List<StatusMaster> findByCompanyCompanyIdAndWorkItemCodeAndIsActiveTrueOrderBySequenceNoAsc(Long orgId, String requestType);
+
+    List<StatusMaster> findByCompanyCompanyIdAndWorkItemItemIdAndIsActiveTrueOrderBySequenceNoAsc(Long orgId, Long workItemId);
 }

@@ -4,8 +4,10 @@ import com.flickzz.desk.exception.FlickzzDeskException;
 import com.flickzz.desk.mapper.CommonMapper;
 import com.flickzz.desk.model.CompanyMaster;
 import com.flickzz.desk.model.RequestConfig;
+import com.flickzz.desk.model.WorkItem;
 import com.flickzz.desk.repo.CompanyMasterRepository;
 import com.flickzz.desk.repo.RequestConfigRepository;
+import com.flickzz.desk.repo.WorkItemRepository;
 import com.flickzz.desk.vo.RequestConfigVO;
 import com.flickzz.desk.vo.request.RequestConfigRequestVO;
 import org.slf4j.Logger;
@@ -32,17 +34,20 @@ public class RequestService {
     private CompanyMasterRepository companyMasterRepository;
 
     @Autowired
+    private WorkItemRepository workItemRepository;
+
+    @Autowired
     private CommonMapper mapper;
 
-    public String getRequestNumber(String requestType) {
+    public String getRequestNumber(Long workItemId, Long orgId) {
         log.info(generateLog(ENTRY, this.getClass().getName()));
         try {
             // Fetch active and enabled record of given REQUEST_TYPE
             RequestConfig requestConfig = requestConfigRepository
-                    .findByRequestTypeAndIsActiveTrueAndIsEnabledTrue(requestType)
+                    .findByWorkItem_ItemIdAndCompany_CompanyIdAndIsActiveTrueAndIsEnabledTrue(workItemId, orgId)
                     .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
                             getDescription(DOES_NOT_EXIST.getDescription(),
-                                    "Request Config with type " + requestType + " not found")));
+                                    "Request Config with type " + workItemId + " not found")));
 
             String requestNumber;
             Integer nextRange;
@@ -74,7 +79,7 @@ public class RequestService {
         log.info(generateLog(ENTRY, this.getClass().getName()));
         try {
 
-            if (request == null || request.getOrgId() == null) {
+            if (request == null || request.getOrgId() == null || request.getWorkItemId() == null) {
                 throw new FlickzzDeskException(INVALID_REQUEST,
                         getDescription(INVALID_REQUEST.getDescription(), "Invalid request data"));
             }
@@ -86,12 +91,17 @@ public class RequestService {
                             getDescription(DOES_NOT_EXIST.getDescription(),
                                     "Company with ID " + request.getOrgId())));
 
+            WorkItem workItem = workItemRepository.findByItemIdAndCompany_CompanyId(request.getWorkItemId(), request.getOrgId())
+                    .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
+                            getDescription(DOES_NOT_EXIST.getDescription(),
+                                    "Work Item with ID " + request.getWorkItemId() + " and Company ID " + request.getOrgId())));
+
             validateNoOverlappingRange(request.getRequestType(), request.getRequestPrefix(),
                     request.getRangeFrom(), request.getRangeTo(), request.getOrgId());
 
             Integer nextVersion = requestConfigRepository.findMaxRevisionByCompanyId(request.getOrgId(), request.getRequestType()) + 1;
 
-            RequestConfig requestConfig = RequestConfig.builder().requestType(request.getRequestType())
+            RequestConfig requestConfig = RequestConfig.builder().requestType(request.getRequestType()).workItem(workItem)
                     .requestPrefix(request.getRequestPrefix()).revision(nextVersion).callHorizonPercentage(request.getCallHorizonPercentage())
                     .callHorizonDays(request.getCallHorizonDays()).rangeFrom(request.getRangeFrom()).rangeTo(request.getRangeTo()).company(company).isCreatorAdmin(request.getIsCreatedByAdmin())
                     .calculateBackward(request.getCalculateBackward()).createdBy(request.getCreatedBy()).build();

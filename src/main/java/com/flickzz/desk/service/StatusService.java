@@ -212,6 +212,14 @@ public class StatusService {
         }
     }
 
+    private void recordSystemAudit(String entityName, Long entityId, String action, String oldValue,
+                                   String newValue, Long userId, Long companyId, String status,
+                                   String errorMessage) {
+        auditService.recordAudit(mapper.toSystemAuditRequest(
+                "RITM", "RITM", entityName, entityId, action, newValue, oldValue,
+                null, userId, null, companyId, status, errorMessage));
+    }
+
     private List<String> getVisibleStatusCodes(List<StatusVisibilityVO> visibleStatuses) {
         if (visibleStatuses == null) {
             return Collections.emptyList();
@@ -226,20 +234,12 @@ public class StatusService {
                 .toList();
     }
 
-    private void recordSystemAudit(String entityName, Long entityId, String action, String oldValue,
-                                   String newValue, Long userId, Long companyId, String status,
-                                   String errorMessage) {
-        auditService.recordAudit(mapper.toSystemAuditRequest(
-                "RITM", "RITM", entityName, entityId, action, newValue, oldValue,
-                null, userId, null, companyId, status, errorMessage));
-    }
-
     @Transactional(readOnly = true)
-    public List<StatusMasterVO> getStatusByOrgId(Long orgId, String requestType, Boolean active) {
+    public List<StatusMasterVO> getStatusByOrgId(Long orgId, Long workItemId, Boolean active) {
         log.info(generateLog(ENTRY, this.getClass().getName()));
         List<StatusMaster> statuses = Boolean.TRUE.equals(active)
-                ? StringUtils.isNotBlank(requestType)
-                ? statusMasterRepository.findByCompanyCompanyIdAndWorkItemCodeAndIsActiveTrueOrderBySequenceNoAsc(orgId, requestType)
+                ? workItemId != null
+                ? statusMasterRepository.findByCompanyCompanyIdAndWorkItemItemIdAndIsActiveTrueOrderBySequenceNoAsc(orgId, workItemId)
                 : statusMasterRepository.findByCompanyCompanyIdAndIsActiveTrue(orgId)
                 : statusMasterRepository.findByCompanyCompanyId(orgId);
         return statuses.stream().map(mapper::toStatusMasterVo).toList();
