@@ -540,7 +540,7 @@ public class TemplateDetailsService {
             }
 
             return templateFieldRepository
-                    .findByTemplateCompanyCompanyIdAndDefaultValueIsNotNullAndIsActiveOrderByTemplateTemplateIdAscFieldSequenceAsc(
+                    .findByTemplateCompanyCompanyIdAndIsActiveOrderByTemplateTemplateIdAscFieldSequenceAsc(
                             companyId, true)
                     .stream().map(mapper::toTemplateDetailFieldVO).collect(Collectors.toList());
         } catch (FlickzzDeskException e) {
@@ -643,7 +643,7 @@ public class TemplateDetailsService {
         }
     }
 
-    public List<TemplateVO> listRITMDefaultTemplates(String item, Long orgId) {
+    public List<TemplateVO> listRITMDefaultTemplates(Long workItemId, Long orgId) {
         log.info(generateLog("listRITMDefaultTemplates", this.getClass().getName()));
         try {
             if (orgId == null) {
@@ -656,7 +656,7 @@ public class TemplateDetailsService {
                         getDescription(DOES_NOT_EXIST.getDescription(), "Organization"));
             }
 
-            WorkItem workItem = workItemRepository.findByCodeAndIsActiveTrue(item.toUpperCase())
+            WorkItem workItem = workItemRepository.findByItemIdAndCompany_CompanyId(workItemId, orgId)
                     .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
                             getDescription(DOES_NOT_EXIST.getDescription(), "Work Item")));
 

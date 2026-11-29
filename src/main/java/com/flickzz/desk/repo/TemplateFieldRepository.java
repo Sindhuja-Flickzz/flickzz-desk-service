@@ -8,7 +8,7 @@ import java.util.Optional;
 
 public interface TemplateFieldRepository extends JpaRepository<TemplateField, Long> {
 
-    List<TemplateField> findByTemplateCompanyCompanyIdAndDefaultValueIsNotNullAndIsActiveOrderByTemplateTemplateIdAscFieldSequenceAsc(
+    List<TemplateField> findByTemplateCompanyCompanyIdAndIsActiveOrderByTemplateTemplateIdAscFieldSequenceAsc(
             Long companyId, Boolean isActive);
 
     void deleteByTemplateTemplateId(Long templateId);

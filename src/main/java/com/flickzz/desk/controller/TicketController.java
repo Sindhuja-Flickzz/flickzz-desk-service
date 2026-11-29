@@ -314,10 +314,10 @@ public class TicketController {
                 getDescription(FETCH_SUCCESS.getDescription(), "RITM request type"), response);
     }
 
-    @GetMapping("/work/item/request/type/list/{workItem}")
-    public ResponseEntity<FlickzzDeskResponse> getWorkItemRequestTypes(@PathVariable String workItem) {
+    @GetMapping("/work/item/request/type/list/{workItemId}/{orgId}")
+    public ResponseEntity<FlickzzDeskResponse> getWorkItemRequestTypes(@PathVariable Long workItemId, @PathVariable Long orgId) {
         log.info(generateLog(ENTRY, this.getClass().getName()));
-        List<RequestTypeMasterVO> response = ticketService.getWorkItemRequestTypes(workItem);
+        List<RequestTypeMasterVO> response = ticketService.getWorkItemRequestTypes(workItemId, orgId);
         return handleSuccessResponse(FETCH_SUCCESS,
                 getDescription(FETCH_SUCCESS.getDescription(), "Work Item request type"), response);
     }
@@ -331,7 +331,7 @@ public class TicketController {
         TicketMasterVO respVO = ticketService.createRitm(ritmVO, files);
 
         log.info(generateLog(EXIT, this.getClass().getName()));
-        return handleSuccessResponse(CREATE_SUCCESS, getDescription(CREATE_SUCCESS.getDescription(), RITM), respVO);
+        return handleSuccessResponse(CREATE_SUCCESS, getDescription(CREATE_SUCCESS.getDescription(), "ticket"), respVO);
     }
 
     @GetMapping("/list/{orgId}")

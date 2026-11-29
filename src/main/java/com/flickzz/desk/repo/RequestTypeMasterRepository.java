@@ -10,6 +10,8 @@ public interface RequestTypeMasterRepository extends JpaRepository<RequestTypeMa
 
     Optional<RequestTypeMaster> findByRequestTypeNameAndCompany_CompanyId(String requestTypeName, Long companyId);
 
+    Optional<RequestTypeMaster> findByRequestTypeIdAndCompany_CompanyIdAndIsActiveTrue(Long requestTypeId, Long companyId);
+
     List<RequestTypeMaster> findByCompany_CompanyIdAndIsActiveTrueOrderByRequestTypeNameAsc(Long companyId);
 
 }

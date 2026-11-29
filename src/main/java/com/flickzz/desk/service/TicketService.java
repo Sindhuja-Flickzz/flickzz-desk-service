@@ -731,13 +731,13 @@ public class TicketService {
     }
 
     @Transactional(readOnly = true)
-    public List<RequestTypeMasterVO> getWorkItemRequestTypes(String workItemCode) {
-        if (workItemCode == null || workItemCode.isBlank()) {
-            throw invalidRequest("Work item code is required");
+    public List<RequestTypeMasterVO> getWorkItemRequestTypes(Long workItemId, Long orgId) {
+        if (workItemId == null && orgId == null) {
+            throw invalidRequest("Work item ID and organization ID are required");
         }
 
-        WorkItem workItem = workItemRepository.findByCodeAndIsActiveTrue(workItemCode.trim())
-                .orElseThrow(() -> notFound("Active work item with code " + workItemCode));
+        WorkItem workItem = workItemRepository.findByItemIdAndCompany_CompanyId(workItemId, orgId)
+                .orElseThrow(() -> notFound("Active work item with ID " + workItemId));
         List<RequestTypeMaster> requestTypes = workItemRequestTypeMappingRepository
                 .findByCompany_CompanyIdAndWorkItem_ItemIdAndIsActiveTrueAndRequestType_IsActiveTrueOrderByRequestType_RequestTypeNameAsc(
                         workItem.getCompany().getCompanyId(), workItem.getItemId())
@@ -775,7 +775,11 @@ public class TicketService {
                     .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
                             getDescription(DOES_NOT_EXIST.getDescription(), "Company with ID " + ritmVO.getOrgId())));
 
-            boolean isRitmSubtask = "RITM_SUBTASK".equalsIgnoreCase(ritmVO.getRequestType());
+            WorkItem currentWorkItem = workItemRepository.findByItemIdAndCompany_CompanyId(ritmVO.getWorkItemId(), ritmVO.getOrgId())
+                    .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
+                            getDescription(DOES_NOT_EXIST.getDescription(), "Work item with ID " + ritmVO.getWorkItemId())));
+
+            boolean isRitmSubtask = !currentWorkItem.getIsParent();
             TicketMaster parentRitm = null;
             if (isRitmSubtask) {
                 if (ritmVO.getParentRitmId() == null) {
@@ -846,33 +850,23 @@ public class TicketService {
                     .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
                             getDescription(DOES_NOT_EXIST.getDescription(), "Priority with ID " + ritmVO.getPriority())));
 
-            if (ritmVO.getRequestTypeId() == null) {
-                throw new FlickzzDeskException(INVALID_REQUEST,
-                        getDescription(INVALID_REQUEST.getDescription(), "Request type is required"));
-            }
+            TicketCreationContext ticketContext = resolveTicketCreationContext(ritmVO, company, parentRitm, isRitmSubtask);
+            RequestTypeMaster requestType = ticketContext.requestType();
+            WorkItem workItem = ticketContext.workItem();
 
-            RequestTypeMaster requestType = requestTypeRepository.findById(ritmVO.getRequestTypeId())
-                    .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
-                            getDescription(DOES_NOT_EXIST.getDescription(), "Request type " + ritmVO.getRequestType() + " for org " + ritmVO.getOrgId())));
-
-            if (requestType == null) {
-                throw new FlickzzDeskException(DOES_NOT_EXIST,
-                        getDescription(DOES_NOT_EXIST.getDescription(), "Request type with ID " + ritmVO.getRequestTypeId() + " does not exist"));
-            }
-
-            WorkItem workItem = workItemRepository.findByCodeAndCompany_CompanyIdAndIsActiveTrue(ritmVO.getRequestType(), ritmVO.getOrgId())
-                    .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
-                            getDescription(DOES_NOT_EXIST.getDescription(), "Work item with code " + ritmVO.getRequestType() + " does not exist")));
-
-            String ticketNumber = generateFreshRitmNumber(ritmVO.getOrgId(), ritmVO.getRequestType(), ritmVO.getRitmNumber());
+            String ticketNumber = generateFreshRitmNumber(ritmVO.getOrgId(), workItem.getCode(), ritmVO.getRitmNumber());
             AgentMaster assignedTo = ritmVO.getAssignedTo() == null ? null : agentMasterRepository.findById(ritmVO.getAssignedTo())
                     .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
                             getDescription(DOES_NOT_EXIST.getDescription(), "Agent with ID " + ritmVO.getAssignedTo())));
             Long createdBy = ritmVO.getCreatedBy() != null ? ritmVO.getCreatedBy() : openedById;
             Long updatedBy = ritmVO.getUpdatedBy() != null ? ritmVO.getUpdatedBy() : createdBy;
-            StatusMaster status = statusMasterRepository.findFirstByCompanyCompanyIdAndIsActiveTrueOrderBySequenceNoAsc(ritmVO.getOrgId())
+            StatusMaster status = statusMasterRepository
+                    .findFirstByCompany_CompanyIdAndWorkItem_ItemIdAndIsActiveTrueOrderBySequenceNoAsc(
+                            ritmVO.getOrgId(), workItem.getItemId())
                     .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
-                            getDescription(DOES_NOT_EXIST.getDescription(), "No active RITM status found for org " + ritmVO.getOrgId())));
+                            getDescription(DOES_NOT_EXIST.getDescription(),
+                                    "No active status found for work item " + workItem.getCode()
+                                            + " in org " + ritmVO.getOrgId())));
             LocalDateTime customerResolutionDate = calculateCustomerResolutionDate(priority.getPriorityId(), LocalDateTime.now());
 
             TicketMaster ritm = TicketMaster.builder()
@@ -936,7 +930,7 @@ public class TicketService {
             TicketAudit ticketAudit = ticketAuditRepository.saveAndFlush(TicketAudit.builder()
                     .ticket(savedRitm)
                     .actionType("CREATE")
-                    .description("RITM created successfully")
+                    .description(workItem.getCode() + " created successfully")
                     .changedBy(createdBy)
                     .build());
 
@@ -968,7 +962,7 @@ public class TicketService {
             recordSystemAudit("RitmMaster", ritmVO != null ? ritmVO.getRitmId() : null, CREATE, null,
                     null, ritmVO != null ? ritmVO.getCreatedBy() : null,
                     ritmVO != null ? ritmVO.getOrgId() : null, FAILED, e.getDescription());
-            throw new FlickzzDeskException(e.getErrorCode(), e.getMessage());
+            throw new FlickzzDeskException(e.getErrorCode(), e.getDescription());
         } catch (Exception e) {
             recordSystemAudit("RitmMaster", ritmVO != null ? ritmVO.getRitmId() : null, CREATE, null,
                     null, ritmVO != null ? ritmVO.getCreatedBy() : null,
@@ -976,6 +970,99 @@ public class TicketService {
             log.error("Exception in createRitm method in RitmService", e);
             throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
         }
+    }
+
+    private TicketCreationContext resolveTicketCreationContext(RitmRequestVO request, CompanyMaster company,
+                                                               TicketMaster parentTicket, boolean isSubtask) {
+        Long companyId = company.getCompanyId();
+        List<WorkItemRequestTypeMapping> activeMappings = workItemRequestTypeMappingRepository
+                .findByCompany_CompanyIdAndIsActiveTrueOrderByMappingIdAsc(companyId).stream()
+                .filter(mapping -> mapping.getRequestType() != null
+                        && Boolean.TRUE.equals(mapping.getRequestType().getIsActive())
+                        && mapping.getWorkItem() != null
+                        && Boolean.TRUE.equals(mapping.getWorkItem().getIsActive()))
+                .toList();
+
+        String selector = request.getWorkItemCode() != null && !request.getWorkItemCode().isBlank()
+                ? request.getWorkItemCode().trim()
+                : request.getRequestType() != null ? request.getRequestType().trim() : null;
+        RequestTypeMaster requestType = request.getRequestTypeId() == null
+                ? null
+                : requestTypeRepository.findByRequestTypeIdAndCompany_CompanyIdAndIsActiveTrue(
+                        request.getRequestTypeId(), companyId)
+                .orElseThrow(() -> notFound("Active request type with ID " + request.getRequestTypeId()
+                        + " in org " + companyId));
+
+        if (request.getRequestTypeId() == null && selector != null) {
+            requestType = requestTypeRepository.findByRequestTypeNameAndCompany_CompanyId(selector, companyId)
+                    .filter(type -> Boolean.TRUE.equals(type.getIsActive()))
+                    .orElse(null);
+        }
+
+        WorkItem workItem = null;
+        if (request.getWorkItemId() != null) {
+            workItem = workItemRepository.findByItemIdAndCompany_CompanyId(request.getWorkItemId(), companyId)
+                    .filter(item -> Boolean.TRUE.equals(item.getIsActive()))
+                    .orElseThrow(() -> notFound("Active work item with ID " + request.getWorkItemId()
+                            + " in org " + companyId));
+        } else if (isSubtask && parentTicket != null) {
+            workItem = parentTicket.getWorkItem();
+        } else if (selector != null) {
+            workItem = workItemRepository.findByCodeAndCompany_CompanyIdAndIsActiveTrue(selector, companyId)
+                    .orElse(null);
+        }
+
+        if (workItem == null && requestType != null) {
+            Long resolvedRequestTypeId = requestType.getRequestTypeId();
+            List<WorkItem> matchingItems = activeMappings.stream()
+                    .filter(mapping -> Objects.equals(mapping.getRequestType().getRequestTypeId(), resolvedRequestTypeId))
+                    .map(WorkItemRequestTypeMapping::getWorkItem)
+                    .collect(Collectors.toMap(WorkItem::getItemId, Function.identity(), (first, ignored) -> first))
+                    .values().stream().toList();
+            if (matchingItems.size() == 1) {
+                workItem = matchingItems.get(0);
+            } else if (matchingItems.size() > 1) {
+                throw invalidRequest("Work item is required when the request type is assigned to multiple work items");
+            }
+        }
+
+        if (workItem == null) {
+            throw invalidRequest("An active work item or request type is required");
+        }
+        if (isSubtask && parentTicket != null
+                && !Objects.equals(workItem.getParentItem().getItemId(), parentTicket.getWorkItem().getItemId())) {
+            throw invalidRequest("A subtask must use the parent ticket's work item");
+        }
+
+        Long resolvedWorkItemId = workItem.getItemId();
+        List<WorkItemRequestTypeMapping> itemMappings = activeMappings.stream()
+                .filter(mapping -> Objects.equals(mapping.getWorkItem().getItemId(), resolvedWorkItemId))
+                .toList();
+        if (requestType == null && isSubtask && parentTicket != null) {
+            requestType = parentTicket.getRequestType();
+        }
+        if (requestType == null && selector != null) {
+            requestType = itemMappings.stream()
+                    .map(WorkItemRequestTypeMapping::getRequestType)
+                    .filter(type -> selector.equalsIgnoreCase(type.getRequestTypeName()))
+                    .findFirst()
+                    .orElse(null);
+        }
+        if (requestType == null && itemMappings.size() == 1) {
+            requestType = itemMappings.get(0).getRequestType();
+        }
+        if (requestType == null) {
+            throw invalidRequest("An active request type is required for work item " + workItem.getCode());
+        }
+
+        Long resolvedRequestTypeId = requestType.getRequestTypeId();
+        boolean mapped = itemMappings.stream().anyMatch(mapping ->
+                Objects.equals(mapping.getRequestType().getRequestTypeId(), resolvedRequestTypeId));
+        if (!mapped) {
+            throw invalidRequest("Request type " + requestType.getRequestTypeName()
+                    + " is not assigned to work item " + workItem.getCode());
+        }
+        return new TicketCreationContext(workItem, requestType);
     }
 
     private String generateFreshRitmNumber(Long orgId, String requestType, String providedRitmNumber) {
@@ -2524,6 +2611,9 @@ public class TicketService {
                 .orElseThrow(() -> notFound(
                         "Active work item effort type assignment with ID " + request.getMappingId()));
         workItemEffortTypeMappingRepository.delete(mapping);
+    }
+
+    private record TicketCreationContext(WorkItem workItem, RequestTypeMaster requestType) {
     }
 
     private record AssignmentContext(CompanyMaster company, WorkItem workItem) {

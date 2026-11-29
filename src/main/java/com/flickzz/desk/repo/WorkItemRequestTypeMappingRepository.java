@@ -21,4 +21,5 @@ public interface WorkItemRequestTypeMappingRepository
 
     List<WorkItemRequestTypeMapping> findByCompany_CompanyIdAndWorkItem_ItemIdAndIsActiveTrueAndRequestType_IsActiveTrueOrderByRequestType_RequestTypeNameAsc(
             Long companyId, Long workItemId);
+
 }

@@ -36,7 +36,7 @@ public class WorkItem {
     @Column(name = "IS_SERVICE_REQUEST", nullable = false)
     private Boolean isServiceRequest = false;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "PARENT_ITEM_ID")
     private WorkItem parentItem;
 

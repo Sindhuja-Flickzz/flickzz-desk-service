@@ -340,6 +340,34 @@ public class SettingsService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public WorkItemVO getChildWorkItem(Long workItemId, Long orgId) {
+        log.info(generateLog(ENTRY, this.getClass().getName()));
+        try {
+            if (workItemId == null || workItemId <= 0 || orgId == null || orgId <= 0) {
+                throw new FlickzzDeskException(INVALID_REQUEST,
+                        getDescription(INVALID_REQUEST.getDescription(), "Work item ID and organization ID must be positive"));
+            }
+
+            workItemRepository.findByItemIdAndCompany_CompanyId(workItemId, orgId)
+                    .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
+                            getDescription(DOES_NOT_EXIST.getDescription(),
+                                    "Work item with ID " + workItemId + " and organization ID " + orgId)));
+
+            return workItemRepository
+                    .findByParentItem_ItemIdAndCompany_CompanyIdAndIsActiveTrue(workItemId, orgId)
+                    .map(mapper::toWorkItemVO)
+                    .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
+                            getDescription(DOES_NOT_EXIST.getDescription(),
+                                    "Child work item for work item ID " + workItemId + " and organization ID " + orgId)));
+        } catch (FlickzzDeskException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Exception in getChildWorkItem method in SettingsService", e);
+            throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
+        }
+    }
+
     public List<FieldTypeVO> listFieldTypes(String orgId) {
         log.info(generateLog(ENTRY, this.getClass().getName()));
         try {

@@ -52,10 +52,12 @@ public class NotificationService {
     public void notifyRitmCreated(TicketMaster ritm, Long createdBy, AgentMaster openedBy,
                                   List<AgentMaster> recipients) {
         if (ritm == null || recipients == null || recipients.isEmpty()) return;
+        String requestType = ritm.getWorkItem() != null ? ritm.getWorkItem().getCode() : "ticket";
         for (AgentMaster recipient : recipients) {
             saveRitmNotification(ritm, recipient, createdBy, openedBy != null ? openedBy.getAgentName() : "System",
-                    "New RITM created",
-                    "A new RITM " + ritm.getTicketNumber() + " has been created and requires attention.",
+                    "New " + requestType + " created",
+                    "A new " + requestType + " " + ritm.getTicketNumber()
+                            + " has been created and requires attention.",
                     "CREATE", false);
         }
     }
@@ -64,14 +66,15 @@ public class NotificationService {
                                       String title, String message, String action, boolean publish) {
         if (recipient == null || recipient.getAgentId() == null) return;
         CompanyMaster company = ritm.getCompany();
+        String requestType = ritm.getWorkItem() != null ? ritm.getWorkItem().getCode() : "RITM";
         Notification notification = Notification.builder()
                 .requestId(ritm.getTicketId())
-                .requestType("RITM")
+                .requestType(requestType)
                 .title(title)
                 .message(message)
-                .notificationType("RITM")
+                .notificationType(requestType)
                 .action(action)
-                .referenceType("RITM")
+                .referenceType(requestType)
                 .referenceId(ritm.getTicketId())
                 .triggeredByUser(actorName)
                 .triggeredUserOrg(company != null ? company.getCompanyName() : null)

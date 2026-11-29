@@ -23,7 +23,7 @@ public interface RequestConfigRepository extends JpaRepository<RequestConfig, Lo
 
     List<RequestConfig> findAllByIsActiveTrue();
 
-    Optional<RequestConfig> findByRequestTypeAndIsActiveTrueAndIsEnabledTrue(String requestType);
+    Optional<RequestConfig> findByWorkItem_ItemIdAndCompany_CompanyIdAndIsActiveTrueAndIsEnabledTrue(Long workItemId, Long orgId);
 
     Optional<RequestConfig> findByRequestTypeAndCompany_CompanyIdAndIsActiveTrueAndIsEnabledTrue(String ritmRequestType, Long orgId);
 }

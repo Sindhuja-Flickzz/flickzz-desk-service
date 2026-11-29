@@ -120,11 +120,11 @@ public class TemplateController {
                 getDescription(UPDATE_SUCCESS.getDescription(), "Template Field Default Value"));
     }
 
-    @GetMapping("/details/{requestType}/{orgId}")
-    public ResponseEntity<FlickzzDeskResponse> listRITMDefaultTemplates(@PathVariable Long orgId, @PathVariable String requestType) {
+    @GetMapping("/details/{workItemId}/{orgId}")
+    public ResponseEntity<FlickzzDeskResponse> listRITMDefaultTemplates(@PathVariable Long orgId, @PathVariable Long workItemId) {
         log.info(generateLog(ENTRY, this.getClass().getName()));
 
-        List<TemplateVO> fields = templateDetailsService.listRITMDefaultTemplates(requestType, orgId);
+        List<TemplateVO> fields = templateDetailsService.listRITMDefaultTemplates(workItemId, orgId);
 
         log.info(generateLog(EXIT, this.getClass().getName()));
         return handleSuccessResponse(FETCH_SUCCESS,
