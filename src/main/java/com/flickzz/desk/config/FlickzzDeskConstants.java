@@ -15,6 +15,7 @@ public class FlickzzDeskConstants {
     public static final String CALENDAR = "Calender";
     public static final String PLANT = "Plant";
     public static final String SKILL = "Skill";
+    public static final String ROLE = "Role";
     public static final String AGENT = "Agent";
     public static final String NOTIFICATION = "NOTIFICATION";
     public static final String COMPANY = "Company";
@@ -50,6 +51,7 @@ public class FlickzzDeskConstants {
     public static final String COMPANY_NAME = "Company name";
     public static final String PLANT_NAME = "Plant name";
     public static final String SKILL_NAME = "Skill name";
+    public static final String ROLE_NAME = "Role name";
     public static final String WORK_ITEM = "Work item";
     public static final String FIELD_TYPE = "Field Type";
     public static final String AGENT_NAME = "Agent name";

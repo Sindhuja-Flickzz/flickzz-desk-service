@@ -1310,6 +1310,19 @@ public class CommonMapper {
                 .isUpdatedByAdmin(save.getIsUpdaterAdmin() != null ? save.getIsUpdaterAdmin() : false).build();
     }
 
+    public RoleMasterVO toRoleMasterVO(RoleMaster role) {
+        if (role == null) {
+            return null;
+        }
+        return RoleMasterVO.builder().roleId(role.getRoleId()).roleName(role.getRoleName())
+                .company(toCompanyMasterVO(role.getCompany())).isActive(role.getIsActive())
+                .createdBy(role.getCreatedBy())
+                .isCreatedByAdmin(role.getIsCreatorAdmin() != null ? role.getIsCreatorAdmin() : false)
+                .updatedBy(role.getUpdatedBy())
+                .isUpdatedByAdmin(role.getIsUpdaterAdmin() != null ? role.getIsUpdaterAdmin() : false)
+                .createdAt(role.getCreatedAt()).updatedAt(role.getUpdatedAt()).build();
+    }
+
     private AgentMasterVO toNoBackRefAgentMasterVO(AgentMaster agent) {
         if (agent == null) {
             return null;

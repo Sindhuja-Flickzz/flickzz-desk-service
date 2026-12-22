@@ -21,13 +21,13 @@ import static com.flickzz.desk.config.FlickzzDeskUtility.getDescription;
 @CrossOrigin
 @RestController
 @RequestMapping("/service")
-public class ServiceMasterController {
+public class ServiceController {
 
-    private static final Logger log = LoggerFactory.getLogger(ServiceMasterController.class);
+    private static final Logger log = LoggerFactory.getLogger(ServiceController.class);
 
     private final ServiceMasterService serviceMasterService;
 
-    public ServiceMasterController(ServiceMasterService serviceMasterService) {
+    public ServiceController(ServiceMasterService serviceMasterService) {
         this.serviceMasterService = serviceMasterService;
     }
 
