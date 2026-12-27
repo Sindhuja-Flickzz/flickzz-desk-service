@@ -11,17 +11,24 @@ import com.flickzz.desk.model.User;
 
 public interface AgentMasterRepository extends JpaRepository<AgentMaster, Long> {
 
-	Optional<AgentMaster> findByAgentNameAndIsActiveTrue(String agentName);
+	boolean existsByAgentNameAndIsActiveTrue(String agentName);
 
-	Optional<AgentMaster> findByUser_UserIdAndIsActiveTrue(Long userId);
+	Optional<AgentMaster> findByUser_UserIdAndOrganization_CompanyIdAndIsActiveTrue(Long userId, Long organizationId);
 
-	AgentMaster findByUserAndIsActiveTrue(User user);
+	Optional<AgentMaster> findByUser_UserIdAndOrganization_CompanyId(Long userId, Long organizationId);
+
+	Optional<AgentMaster> findFirstByUser_UserIdAndIsActiveTrueOrderByAgentIdAsc(Long userId);
+
+	boolean existsByUser_UserIdAndOrganization_CompanyId(Long userId, Long organizationId);
 
 	List<AgentMaster> findAllByOrganization_CompanyId(Long orgId);
 
-	Optional<AgentMaster> findByMailIdAndIsActiveTrue(String emailId);
+	Optional<AgentMaster> findFirstByMailIdAndIsActiveTrueOrderByAgentIdAsc(String emailId);
 
     boolean existsByCalendarMaster_CalendarIdAndIsActiveTrue(Long calendarId);
 
 	List<AgentMaster> findAllByOrganization_CompanyIdAndIsActiveTrue(Long orgId);
+
+	List<AgentMaster> findAllByOrganization_CompanyIdAndOrganizationRole_RoleIdAndIsActiveTrue(
+			Long organizationId, Long roleId);
 }

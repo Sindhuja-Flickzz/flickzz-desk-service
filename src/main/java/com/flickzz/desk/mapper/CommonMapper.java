@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Component
@@ -138,6 +139,28 @@ public class CommonMapper {
                 .isUpdaterAdmin(request.getIsUpdatedByAdmin() != null ? request.getIsUpdatedByAdmin() : false).build();
     }
 
+    public AgentSkillsMappingVO toAgentSkillMappingVo(AgentSkillsMapping agentSkillsMappings) {
+        if (agentSkillsMappings == null) {
+            return null;
+        }
+        return AgentSkillsMappingVO.builder().agentSkillId(agentSkillsMappings.getAgentSkillId())
+                .skill(toSkillMasterVo(agentSkillsMappings.getSkill()))
+                .agent(toAgentMasterVO(agentSkillsMappings.getAgent()))
+                .experienceYears(agentSkillsMappings.getExperienceYears())
+                .experienceMonths(agentSkillsMappings.getExperienceMonths()).build();
+    }
+
+    public SkillMasterVO toSkillMasterVo(SkillMaster save) {
+        if (save == null) {
+            return null;
+        }
+        return SkillMasterVO.builder().skillId(save.getSkillId()).skillName(save.getSkillName())
+                .isActive(save.getIsActive()).createdBy(save.getCreatedBy())
+                .isCreatedByAdmin(save.getIsCreatorAdmin() != null ? save.getIsCreatorAdmin() : false)
+                .updatedBy(save.getUpdatedBy())
+                .isUpdatedByAdmin(save.getIsUpdaterAdmin() != null ? save.getIsUpdaterAdmin() : false).build();
+    }
+
     public AgentMasterVO toAgentMasterVO(AgentMaster agent) {
         if (agent == null) {
             return null;
@@ -149,28 +172,87 @@ public class CommonMapper {
         vo.setMailId(agent.getMailId());
         vo.setAccessId(agent.getAccessId());
         vo.setDailyCapacity(agent.getDailyCapacity());
-        vo.setOrganization(toCompanyMasterVO(agent.getOrganization()));
-        vo.setCalendar(toCalendarMasterVO(agent.getCalendarMaster()));
+        vo.setOrganization(toNoBackRefCompanyMasterVO(agent.getOrganization()));
+        vo.setCalendar(toNoBackRefCalendarMasterVo(agent.getCalendarMaster()));
         vo.setPhoneCode(agent.getUser().getPhoneCode());
         vo.setPhoneNumber(agent.getUser().getPhoneNumber());
         vo.setCountry(toCountryMasterVO(agent.getUser().getCountry()));
-        vo.setCity(toCityMasterVO(agent.getUser().getCity()));
+        vo.setCity(toNoBackRefCityMasterVO(agent.getUser().getCity()));
         vo.setLanguages(agent.getUser().getLanguages() == null ? null
                 : agent.getUser().getLanguages().stream()
                 .map(this::toNoBackRefUserLanguageMappingVO)
                 .collect(Collectors.toList()));
+        RoleMaster organizationRole = agent.getOrganizationRole();
+        if (organizationRole != null && Boolean.FALSE.equals(organizationRole.getIsActive())) {
+            organizationRole = null;
+        }
+        vo.setOrganizationRole(organizationRole == null ? null : toNoBackRefRoleMasterVO(organizationRole));
+        vo.setRoleId(organizationRole == null ? null : organizationRole.getRoleId());
         return vo;
     }
 
-    public AgentSkillsMappingVO toAgentSkillMappingVo(AgentSkillsMapping agentSkillsMappings) {
-        if (agentSkillsMappings == null) {
+    public CompanyMasterVO toNoBackRefCompanyMasterVO(CompanyMaster entity) {
+        if (entity == null) {
             return null;
         }
-        return AgentSkillsMappingVO.builder().agentSkillId(agentSkillsMappings.getAgentSkillId())
-                .skill(toSkillMasterVo(agentSkillsMappings.getSkill()))
-                .agent(toAgentMasterVO(agentSkillsMappings.getAgent()))
-                .experienceYears(agentSkillsMappings.getExperienceYears())
-                .experienceMonths(agentSkillsMappings.getExperienceMonths()).build();
+        return CompanyMasterVO.builder().companyId(entity.getCompanyId()).companyName(entity.getCompanyName())
+                .phoneCode(entity.getPhoneCode()).registeredNumber(entity.getRegisteredNumber()).country(null)
+                .state(null).city(null).addressLine1(entity.getAddressLine1()).addressLine2(entity.getAddressLine2())
+                .pinCode(entity.getPinCode()).isActive(entity.getIsActive()).createdBy(entity.getCreatedBy())
+                .isCreatedByAdmin(entity.getIsCreatorAdmin()).uid(entity.getUid())
+                .employeeSize(entity.getEmployeeSize()).mail(entity.getMail()).updatedBy(entity.getUpdatedBy())
+                .isUpdatedByAdmin(entity.getIsUpdaterAdmin() != null ? entity.getIsUpdaterAdmin() : false).build();
+    }
+
+    private CalendarMasterVO toNoBackRefCalendarMasterVo(CalendarMaster calendar) {
+        if (calendar == null) {
+            return null;
+        }
+        return CalendarMasterVO.builder().calendarId(calendar.getCalendarId()).calendarCode(calendar.getCalendarCode()).build();
+    }
+
+    public CountryMasterVO toCountryMasterVO(CountryMaster country) {
+        if (country == null) {
+            return null;
+        }
+        return CountryMasterVO.builder().countryId(country.getCountryId()).countryName(country.getCountryName())
+                .isoCode(country.getIsoCode()).phoneCode(country.getPhoneCode()).currencyCode(country.getCurrencyCode())
+                .countryName(country.getCountryName()).timezone(country.getTimezone()).build();
+    }
+
+    private CityMasterVO toNoBackRefCityMasterVO(CityMaster city) {
+        if (city == null) {
+            return null;
+        }
+        return CityMasterVO.builder().cityId(city.getCityId()).cityName(city.getCityName())
+                .cityCode(city.getCityCode()).build();
+    }
+
+    private UserLanguageMappingVO toNoBackRefUserLanguageMappingVO(UserLanguageMapping userLanguageMapping) {
+        if (userLanguageMapping == null) {
+            return null;
+        }
+        return UserLanguageMappingVO.builder()
+                .language(toLanguageMasterVO(userLanguageMapping.getLanguage()))
+                .build();
+    }
+
+    public RoleMasterVO toNoBackRefRoleMasterVO(RoleMaster role) {
+        if (role == null) {
+            return null;
+        }
+        return RoleMasterVO.builder().roleId(role.getRoleId()).roleName(role.getRoleName()).build();
+    }
+
+    public LanguageMasterVO toLanguageMasterVO(LanguageMaster languageMaster) {
+        if (languageMaster == null) {
+            return null;
+        }
+        return LanguageMasterVO.builder().languageId(languageMaster.getLanguageId())
+                .languageName(languageMaster.getLanguageName()).languageCode(languageMaster.getLanguageCode())
+                .isActive(languageMaster.getIsActive()).createdBy(languageMaster.getCreatedBy())
+                .isCreatedByAdmin(languageMaster.getIsCreatorAdmin()).updatedBy(languageMaster.getUpdatedBy())
+                .isUpdatedByAdmin(languageMaster.getIsUpdaterAdmin()).build();
     }
 
     public List<UserVO> usersToUserVO(List<User> users) {
@@ -193,15 +275,6 @@ public class CommonMapper {
                 .collect(Collectors.toList());
     }
 
-    public CountryMasterVO toCountryMasterVO(CountryMaster country) {
-        if (country == null) {
-            return null;
-        }
-        return CountryMasterVO.builder().countryId(country.getCountryId()).countryName(country.getCountryName())
-                .isoCode(country.getIsoCode()).phoneCode(country.getPhoneCode()).currencyCode(country.getCurrencyCode())
-                .countryName(country.getCountryName()).timezone(country.getTimezone()).build();
-    }
-
     public CityMasterVO toCityMasterVO(CityMaster cityMaster) {
         if (cityMaster == null) {
             return null;
@@ -216,15 +289,6 @@ public class CommonMapper {
                 .build();
     }
 
-    private UserLanguageMappingVO toNoBackRefUserLanguageMappingVO(UserLanguageMapping userLanguageMapping) {
-        if (userLanguageMapping == null) {
-            return null;
-        }
-        return UserLanguageMappingVO.builder()
-                .language(toLanguageMasterVO(userLanguageMapping.getLanguage()))
-                .build();
-    }
-
     public StateMasterVO toStateMasterVO(StateMaster state) {
         if (state == null) {
             return null;
@@ -235,17 +299,6 @@ public class CommonMapper {
                 .isCreatedByAdmin(state.getIsCreatorAdmin() != null ? state.getIsCreatorAdmin() : false)
                 .updatedBy(state.getUpdatedBy())
                 .isUpdatedByAdmin(state.getIsUpdaterAdmin() != null ? state.getIsUpdaterAdmin() : false).build();
-    }
-
-    public LanguageMasterVO toLanguageMasterVO(LanguageMaster languageMaster) {
-        if (languageMaster == null) {
-            return null;
-        }
-        return LanguageMasterVO.builder().languageId(languageMaster.getLanguageId())
-                .languageName(languageMaster.getLanguageName()).languageCode(languageMaster.getLanguageCode())
-                .isActive(languageMaster.getIsActive()).createdBy(languageMaster.getCreatedBy())
-                .isCreatedByAdmin(languageMaster.getIsCreatorAdmin()).updatedBy(languageMaster.getUpdatedBy())
-                .isUpdatedByAdmin(languageMaster.getIsUpdaterAdmin()).build();
     }
 
     public BusinessService toBusinessServiceEntity(BusinessServiceRequestVO businessServiceRequestVO) {
@@ -520,11 +573,21 @@ public class CommonMapper {
                 .languages(user.getLanguages() == null ? null : user.getLanguages().stream()
                         .map(this::toNoBackRefUserLanguageMappingVO)
                         .collect(Collectors.toList()))
-                .mfaEnabled(user.isMfaEnabled()).agent(toAgentMasterVO(user.getAgent())).isActive(user.getIsActive())
+                .mfaEnabled(user.isMfaEnabled()).agent(toAgentMasterVO(primaryAgent(user))).isActive(user.getIsActive())
                 .createdBy(user.getCreatedBy())
                 .isCreatedByAdmin(user.getIsCreatorAdmin() != null ? user.getIsCreatorAdmin() : false)
                 .updatedBy(user.getUpdatedBy())
                 .isUpdatedByAdmin(user.getIsUpdaterAdmin() != null ? user.getIsUpdaterAdmin() : false).build();
+    }
+
+    private AgentMaster primaryAgent(User user) {
+        if (user.getAgents() == null) {
+            return null;
+        }
+        return user.getAgents().stream()
+                .filter(agent -> Boolean.TRUE.equals(agent.getIsActive()))
+                .min(Comparator.comparing(AgentMaster::getAgentId))
+                .orElse(null);
     }
 
     public EnquiryRegistration enquiryRegisterRequestToEnquiryRegistration(EnquiryRegisterRequestVO request,
@@ -1195,19 +1258,6 @@ public class CommonMapper {
                 .refNo(role.getRefNo()).refDate(role.getRefDate()).build();
     }
 
-    public CompanyMasterVO toNoBackRefCompanyMasterVO(CompanyMaster entity) {
-        if (entity == null) {
-            return null;
-        }
-        return CompanyMasterVO.builder().companyId(entity.getCompanyId()).companyName(entity.getCompanyName())
-                .phoneCode(entity.getPhoneCode()).registeredNumber(entity.getRegisteredNumber()).country(null)
-                .state(null).city(null).addressLine1(entity.getAddressLine1()).addressLine2(entity.getAddressLine2())
-                .pinCode(entity.getPinCode()).isActive(entity.getIsActive()).createdBy(entity.getCreatedBy())
-                .isCreatedByAdmin(entity.getIsCreatorAdmin()).uid(entity.getUid())
-                .employeeSize(entity.getEmployeeSize()).mail(entity.getMail()).updatedBy(entity.getUpdatedBy())
-                .isUpdatedByAdmin(entity.getIsUpdaterAdmin() != null ? entity.getIsUpdaterAdmin() : false).build();
-    }
-
     public AgentPlantMappingVO toAgentPlantMappingVO(AgentPlantMapping agentPlantMapping) {
         if (agentPlantMapping == null) {
             return null;
@@ -1299,15 +1349,11 @@ public class CommonMapper {
                 .build();
     }
 
-    public SkillMasterVO toSkillMasterVo(SkillMaster save) {
-        if (save == null) {
+    private AgentMasterVO toNoBackRefAgentMasterVO(AgentMaster agent) {
+        if (agent == null) {
             return null;
         }
-        return SkillMasterVO.builder().skillId(save.getSkillId()).skillName(save.getSkillName())
-                .isActive(save.getIsActive()).createdBy(save.getCreatedBy())
-                .isCreatedByAdmin(save.getIsCreatorAdmin() != null ? save.getIsCreatorAdmin() : false)
-                .updatedBy(save.getUpdatedBy())
-                .isUpdatedByAdmin(save.getIsUpdaterAdmin() != null ? save.getIsUpdaterAdmin() : false).build();
+        return AgentMasterVO.builder().agentId(agent.getAgentId()).agentName(agent.getAgentName()).build();
     }
 
     public RoleMasterVO toRoleMasterVO(RoleMaster role) {
@@ -1321,13 +1367,6 @@ public class CommonMapper {
                 .updatedBy(role.getUpdatedBy())
                 .isUpdatedByAdmin(role.getIsUpdaterAdmin() != null ? role.getIsUpdaterAdmin() : false)
                 .createdAt(role.getCreatedAt()).updatedAt(role.getUpdatedAt()).build();
-    }
-
-    private AgentMasterVO toNoBackRefAgentMasterVO(AgentMaster agent) {
-        if (agent == null) {
-            return null;
-        }
-        return AgentMasterVO.builder().agentId(agent.getAgentId()).agentName(agent.getAgentName()).build();
     }
 
     public List<TicketApproverVO> toRitmApproverVOList(List<TicketApprover> approvers) {

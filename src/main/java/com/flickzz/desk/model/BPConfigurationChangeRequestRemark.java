@@ -49,7 +49,7 @@ public class BPConfigurationChangeRequestRemark {
     @Column(name = "USER_ID", nullable = false)
     private Long userId;
 
-    @Column(name = "ORGANIZATION_ID", nullable = false)
+    @Column(name = "COMPANY_ID", nullable = false)
     private Long organizationId;
 
     @Column(name = "REMARK", nullable = false, columnDefinition = "TEXT")

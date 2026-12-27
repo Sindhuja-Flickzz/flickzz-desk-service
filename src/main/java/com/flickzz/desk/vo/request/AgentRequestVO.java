@@ -33,4 +33,5 @@ public class AgentRequestVO implements Serializable {
     private Long countryId;
     private Long cityId;
     private List<Long> languageIds;
+    private Long roleId;
 }

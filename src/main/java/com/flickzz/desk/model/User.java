@@ -61,9 +61,10 @@ public class User {
 	@JoinColumn(name = "CITY_ID", foreignKey = @ForeignKey(name = "FK_AGENT_CITY"))
 	private CityMaster city;
 
-	@OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
-	@JsonManagedReference
-	private AgentMaster agent;
+	@OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+	@OrderBy("agentId ASC")
+	@JsonManagedReference("user-agents")
+	private List<AgentMaster> agents;
 
 	@OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
 	@JsonManagedReference
