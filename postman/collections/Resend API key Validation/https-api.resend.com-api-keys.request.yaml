@@ -1,0 +1,10 @@
+$kind: http-request
+name: https://api.resend.com/api-keys
+description: |-
+  Generated from cURL: curl -i [https://api.resend.com/api-keys](https://api.resend.com/api-keys)  
+  \-H "Authorization: Bearer re_XzGQkRy1_5ytAVB7Dt4DQrpB3Kx6M1ox4"
+url: https://api.resend.com/api-keys
+method: GET
+headers:
+  Authorization: "{{bearer_token_08uq}}"
+order: 1000

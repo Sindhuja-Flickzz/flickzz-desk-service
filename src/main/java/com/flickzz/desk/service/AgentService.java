@@ -45,6 +45,9 @@ public class AgentService {
     private AgentSkillsMappingRepository agentSkillsMappingRepository;
 
     @Autowired
+    private RoleMasterRepository roleMasterRepository;
+
+    @Autowired
     private BPSupportGroupMemberRepository bpSupportGroupMemberRepository;
 
     @Autowired
@@ -113,11 +116,6 @@ public class AgentService {
                 throw new FlickzzDeskException(INVALID_FIELD, getDescription(INVALID_FIELD.getDescription(), PHONE));
             }
 
-            if (userRepository.existsByUserName(request.getMailId())) {
-                throw new FlickzzDeskException(ALREADY_EXISTS,
-                        getDescription(ALREADY_EXISTS.getDescription(), request.getMailId()));
-            }
-
             Optional<EnquiryRegistration> enquiryRegistration = enquiryRegistrationRepository
                     .findTopByEmailAndIsActiveTrueOrderByVersionDesc(request.getMailId());
 
@@ -126,6 +124,16 @@ public class AgentService {
             if (!company.isPresent()) {
                 throw new FlickzzDeskException(DOES_NOT_EXIST,
                         getDescription(DOES_NOT_EXIST.getDescription(), COMPANY));
+            }
+            Optional<User> existingUser = userRepository.findByUserNameAndIsActiveTrue(request.getMailId());
+            if (existingUser.isEmpty() && userRepository.existsByUserName(request.getMailId())) {
+                throw new FlickzzDeskException(ALREADY_EXISTS,
+                        getDescription(ALREADY_EXISTS.getDescription(), request.getMailId()));
+            }
+            if (existingUser.isPresent() && agentMasterRepository.existsByUser_UserIdAndOrganization_CompanyId(
+                    existingUser.get().getUserId(), company.get().getCompanyId())) {
+                throw new FlickzzDeskException(ALREADY_EXISTS,
+                        getDescription(ALREADY_EXISTS.getDescription(), request.getMailId()));
             }
 
             Set<Long> skillIds = request.getSkills().stream().map(AgentSkillRequestVO::getSkillId)
@@ -159,26 +167,28 @@ public class AgentService {
 //					.orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
 //							getDescription(DOES_NOT_EXIST.getDescription(), LANGUAGE)));
 
-            String rawPassword = generateTemporaryPassword();
-
-            String userRole = enquiryRegistration.isPresent() ? ROLE_ADMIN_AGENT : ROLE_AGENT;
-
-            User newUser = User.builder().firstName(request.getAgentName()).email(request.getMailId())
-                    .userName(request.getMailId()).email(request.getMailId()).registerId(request.getAccessId())
-                    .phoneCode(request.getPhoneCode()).phoneNumber(request.getPhoneNumber()).country(country).city(city)
-                    .createdBy(request.getCreatedBy()).isCreatorAdmin(request.getIsCreatedByAdmin())
-                    .password(passwordEncoder.encode(rawPassword)).role(userRole).mfaEnabled(false).build();
-            userRepository.save(newUser);
-
-            LoginMaster loginMaster = mapper.userToLoginMaster(newUser);
-            loginMasterRepository.save(loginMaster);
+            User user = existingUser.orElse(null);
+            String rawPassword = null;
+            if (user == null) {
+                rawPassword = generateTemporaryPassword();
+                String userRole = enquiryRegistration.isPresent() ? ROLE_ADMIN_AGENT : ROLE_AGENT;
+                user = User.builder().firstName(request.getAgentName()).email(request.getMailId())
+                        .userName(request.getMailId()).registerId(request.getAccessId())
+                        .phoneCode(request.getPhoneCode()).phoneNumber(request.getPhoneNumber())
+                        .country(country).city(city).createdBy(request.getCreatedBy())
+                        .isCreatorAdmin(request.getIsCreatedByAdmin())
+                        .password(passwordEncoder.encode(rawPassword)).role(userRole).mfaEnabled(false).build();
+                userRepository.save(user);
+                loginMasterRepository.save(mapper.userToLoginMaster(user));
+            }
+            final User agentUser = user;
 
             // persist user language mappings if provided
             List<Long> languageIds = request.getLanguageIds();
             if ((languageIds == null || languageIds.isEmpty()) && request.getLanguageIds() != null) {
                 languageIds = request.getLanguageIds();
             }
-            if (languageIds != null && !languageIds.isEmpty()) {
+            if (existingUser.isEmpty() && languageIds != null && !languageIds.isEmpty()) {
                 List<LanguageMaster> langs = languageMasterRepository.findAllById(languageIds);
                 Map<Long, LanguageMaster> langMap = langs.stream()
                         .filter(l -> Boolean.TRUE.equals(l.getIsActive()))
@@ -190,7 +200,7 @@ public class AgentService {
                     }
                 }
                 List<UserLanguageMapping> userLangs = languageIds.stream().map(lid ->
-                        UserLanguageMapping.builder().user(newUser).language(langMap.get(lid))
+                        UserLanguageMapping.builder().user(agentUser).language(langMap.get(lid))
                                 .createdBy(request.getCreatedBy()).isCreatorAdmin(request.getIsCreatedByAdmin()).build()
                 ).collect(Collectors.toList());
                 userLanguageMappingRepository.saveAll(userLangs);
@@ -198,7 +208,7 @@ public class AgentService {
 
             AgentMaster agent = AgentMaster.builder().agentName(request.getAgentName()).mailId(request.getMailId())
                     .accessId(request.getAccessId()).organization(company.get()).calendarMaster(calendar.get())
-                    .createdBy(request.getCreatedBy()).isCreatorAdmin(request.getIsCreatedByAdmin()).user(newUser)
+                    .createdBy(request.getCreatedBy()).isCreatorAdmin(request.getIsCreatedByAdmin()).user(agentUser)
                     .dailyCapacity(request.getDailyCapacity())
                     .build();
             AgentMaster agentMaster = agentMasterRepository.save(agent);
@@ -218,15 +228,43 @@ public class AgentService {
 
             agentSkillsMappingRepository.saveAll(agentSkills);
 
-            mailService.sendTemporaryPasswordEmail(newUser.getEmail(), newUser.getFirstName(), rawPassword);
+            mapOrganizationRole(company.get(), agentMaster, request.getRoleId());
+            agentMasterRepository.save(agentMaster);
 
-            return mapper.toAgentMasterVO(agentMaster);
+            if (rawPassword != null) {
+                mailService.sendTemporaryPasswordEmail(agentUser.getEmail(), agentUser.getFirstName(), rawPassword);
+            }
+
+            return toAgentMasterVOWithOrganizationRoles(agentMaster);
         } catch (FlickzzDeskException e) {
             throw e;
         } catch (Exception e) {
             log.error("Exception in createAgent method in FlickzzDeskService");
             throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
         }
+    }
+
+    private void mapOrganizationRole(CompanyMaster organization, AgentMaster agent, Long roleId) {
+        if (organization == null || agent == null) {
+            return;
+        }
+
+        if (roleId == null) {
+            agent.setOrganizationRole(null);
+            return;
+        }
+
+        RoleMaster role = roleMasterRepository.findByRoleId(roleId)
+                .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
+                        getDescription(DOES_NOT_EXIST.getDescription(), ROLE)));
+        if (!Boolean.TRUE.equals(role.getIsActive())
+                || role.getCompany() == null
+                || !organization.getCompanyId().equals(role.getCompany().getCompanyId())) {
+            throw new FlickzzDeskException(DOES_NOT_EXIST,
+                    getDescription(DOES_NOT_EXIST.getDescription(), ROLE));
+        }
+
+        agent.setOrganizationRole(role);
     }
 
     public AgentMasterVO getAgentInfo(String agentId) {
@@ -236,7 +274,7 @@ public class AgentService {
             if (agentMaster == null) {
                 throw new FlickzzDeskException(DOES_NOT_EXIST, getDescription(DOES_NOT_EXIST.getDescription(), AGENT));
             }
-            return mapper.toAgentMasterVO(agentMaster.get());
+            return toAgentMasterVOWithOrganizationRoles(agentMaster.get());
         } catch (FlickzzDeskException e) {
             throw e;
         } catch (Exception e) {
@@ -248,10 +286,10 @@ public class AgentService {
     public AgentMasterVO getAgentInfoByName(String agentName) {
         log.info(generateLog(ENTRY, this.getClass().getName()));
         try {
-            Optional<AgentMaster> agentMaster = agentMasterRepository.findByAgentNameAndIsActiveTrue(agentName);
-            agentMaster.ifPresent(agent -> {
-                throw new FlickzzDeskException(ALREADY_EXISTS, getDescription(ALREADY_EXISTS.getDescription(), AGENT));
-            });
+            if (agentMasterRepository.existsByAgentNameAndIsActiveTrue(agentName)) {
+                throw new FlickzzDeskException(ALREADY_EXISTS,
+                        getDescription(ALREADY_EXISTS.getDescription(), AGENT));
+            }
             return new AgentMasterVO();
         } catch (FlickzzDeskException e) {
             throw e;
@@ -261,6 +299,7 @@ public class AgentService {
         }
     }
 
+    @Transactional
     public AgentMasterVO updateAgent(AgentRequestVO request) {
         log.info(generateLog(ENTRY, this.getClass().getName()));
         try {
@@ -355,7 +394,9 @@ public class AgentService {
                         .isCreatorAdmin(request.getIsCreatedByAdmin()).build();
             }).collect(Collectors.toList());
             agentSkillsMappingRepository.saveAll(agentSkills);
-            return mapper.toAgentMasterVO(agentMasterRepository.save(existing.get()));
+
+            mapOrganizationRole(agent.getOrganization(), agent, request.getRoleId());
+            return toAgentMasterVOWithOrganizationRoles(agentMasterRepository.save(existing.get()));
         } catch (FlickzzDeskException e) {
             throw e;
         } catch (Exception e) {
@@ -385,11 +426,19 @@ public class AgentService {
         }
     }
 
+    private AgentMasterVO toAgentMasterVOWithOrganizationRoles(AgentMaster agent) {
+        if (agent == null) {
+            return null;
+        }
+
+        return mapper.toAgentMasterVO(agent);
+    }
+
     public List<AgentMasterVO> getAgentList(String orgId) {
         log.info(generateLog(ENTRY, this.getClass().getName()));
         try {
             return agentMasterRepository.findAllByOrganization_CompanyId(Long.valueOf(orgId)).stream()
-                    .map(mapper::toAgentMasterVO).toList();
+                    .map(this::toAgentMasterVOWithOrganizationRoles).toList();
         } catch (Exception e) {
             log.error("Exception in getPlantList method in FlickzzDeskService");
             throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
@@ -400,7 +449,7 @@ public class AgentService {
         log.info(generateLog(ENTRY, this.getClass().getName()));
         try {
             return agentMasterRepository.findAllByOrganization_CompanyIdAndIsActiveTrue(Long.valueOf(orgId)).stream()
-                    .map(mapper::toAgentMasterVO).toList();
+                    .map(this::toAgentMasterVOWithOrganizationRoles).toList();
         } catch (Exception e) {
             log.error("Exception in getPlantList method in FlickzzDeskService");
             throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
@@ -475,7 +524,7 @@ public class AgentService {
             }
 
             parsedUserId = Long.valueOf(userId);
-            agent = agentMasterRepository.findByUser_UserIdAndIsActiveTrue(parsedUserId)
+            agent = agentMasterRepository.findFirstByUser_UserIdAndIsActiveTrueOrderByAgentIdAsc(parsedUserId)
                     .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
                             getDescription(DOES_NOT_EXIST.getDescription(), AGENT)));
 
@@ -551,10 +600,11 @@ public class AgentService {
     public AgentMasterVO getAgentInfoByEmail(String email) {
         log.info(generateLog(ENTRY, this.getClass().getName()));
         try {
-            AgentMaster agentMaster = agentMasterRepository.findByMailIdAndIsActiveTrue(email)
+            AgentMaster agentMaster = agentMasterRepository
+                    .findFirstByMailIdAndIsActiveTrueOrderByAgentIdAsc(email)
                     .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
                             getDescription(DOES_NOT_EXIST.getDescription(), AGENT)));
-            return mapper.toAgentMasterVO(agentMaster);
+            return toAgentMasterVOWithOrganizationRoles(agentMaster);
         } catch (FlickzzDeskException e) {
             throw e;
         } catch (Exception e) {

@@ -1,0 +1,5 @@
+$kind: collection
+variables:
+  - key: bearer_token_08uq
+    secret: true
+    disabled: false

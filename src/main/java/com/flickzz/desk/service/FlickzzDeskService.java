@@ -84,7 +84,8 @@ public class FlickzzDeskService {
             var refreshToken = refreshTokenService.createRefreshToken(user, false).getToken();
             user.setMfaEnabled(true);
 
-            agent = agentMasterRepository.findByUserAndIsActiveTrue(user);
+            agent = agentMasterRepository.findFirstByUser_UserIdAndIsActiveTrueOrderByAgentIdAsc(user.getUserId())
+                    .orElse(null);
             userRepository.save(user);
 
             // Audit: successful TFA verification / login
@@ -112,7 +113,8 @@ public class FlickzzDeskService {
         } catch (FlickzzDeskException e) {
             if (user != null && agent == null) {
                 try {
-                    agent = agentMasterRepository.findByUserAndIsActiveTrue(user);
+                    agent = agentMasterRepository.findFirstByUser_UserIdAndIsActiveTrueOrderByAgentIdAsc(user.getUserId())
+                            .orElse(null);
                 } catch (Exception auditContextException) {
                     log.warn("Unable to load agent details for TFA audit", auditContextException);
                 }
@@ -133,7 +135,8 @@ public class FlickzzDeskService {
         } catch (Exception e) {
             if (user != null && agent == null) {
                 try {
-                    agent = agentMasterRepository.findByUserAndIsActiveTrue(user);
+                    agent = agentMasterRepository.findFirstByUser_UserIdAndIsActiveTrueOrderByAgentIdAsc(user.getUserId())
+                            .orElse(null);
                 } catch (Exception auditContextException) {
                     log.warn("Unable to load agent details for TFA audit", auditContextException);
                 }
@@ -245,7 +248,8 @@ public class FlickzzDeskService {
                 return resp;
             }
 
-            AgentMaster agent = agentMasterRepository.findByUserAndIsActiveTrue(user);
+            AgentMaster agent = agentMasterRepository.findFirstByUser_UserIdAndIsActiveTrueOrderByAgentIdAsc(user.getUserId())
+                    .orElse(null);
 
             var jwtToken = jwtUtil.generateToken(user.getUserName());
             var refreshToken = refreshTokenService.createRefreshToken(user, false).getToken();

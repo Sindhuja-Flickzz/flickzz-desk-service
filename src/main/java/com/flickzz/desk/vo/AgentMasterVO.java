@@ -34,4 +34,6 @@ public class AgentMasterVO implements Serializable {
     private Long updatedBy;
     private Boolean isCreatedByAdmin;
     private Boolean isUpdatedByAdmin;
+    private Long roleId;
+    private RoleMasterVO organizationRole;
 }

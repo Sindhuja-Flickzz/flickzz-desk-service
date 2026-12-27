@@ -1,5 +1,6 @@
 package com.flickzz.desk.model;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.*;
@@ -14,7 +15,8 @@ import java.util.List;
 @AllArgsConstructor
 @Entity
 @ToString(exclude = {"calendarMaster", "agentSkillsMappings", "organization"})
-@Table(name = "FD_AGENT_MASTER")
+@Table(name = "FD_AGENT_MASTER", uniqueConstraints = {
+        @UniqueConstraint(name = "UQ_FD_AGENT_USER_COMPANY", columnNames = {"USER_ID", "COMPANY_ID"})})
 public class AgentMaster {
 
     @Id
@@ -32,8 +34,9 @@ public class AgentMaster {
     @Column(name = "ACCESS_ID", nullable = false, length = 100)
     private String accessId;
 
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "USER_ID", nullable = false, unique = true, foreignKey = @ForeignKey(name = "FK_AGENT_USER"))
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "USER_ID", nullable = false, foreignKey = @ForeignKey(name = "FK_AGENT_USER"))
+    @JsonBackReference("user-agents")
     private User user;
 
     @ManyToOne
@@ -67,6 +70,10 @@ public class AgentMaster {
     @OneToMany(mappedBy = "agent", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference
     private List<AgentSkillsMapping> agentSkillsMappings;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ROLE_ID", foreignKey = @ForeignKey(name = "FK_AGENT_ORGANIZATION_ROLE"))
+    private RoleMaster organizationRole;
 
     @Column(name = "CREATED_AT")
     private LocalDateTime createdAt;
