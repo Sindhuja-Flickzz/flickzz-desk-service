@@ -20,13 +20,17 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.flickzz.desk.exception.FlickzzDeskException;
+import com.flickzz.desk.model.BusinessPartner;
 import com.flickzz.desk.model.CompanyMaster;
 import com.flickzz.desk.model.RequirementMaster;
 import com.flickzz.desk.model.SkillMaster;
+import com.flickzz.desk.repo.BusinessPartnerRepository;
 import com.flickzz.desk.repo.CompanyMasterRepository;
 import com.flickzz.desk.repo.RequirementMasterRepository;
 import com.flickzz.desk.repo.SkillMasterRepository;
+import com.flickzz.desk.vo.BusinessPartnerCompanyVO;
 import com.flickzz.desk.vo.RequirementMasterVO;
+import com.flickzz.desk.vo.request.RequirementBusinessPartnerRequestVO;
 import com.flickzz.desk.vo.request.RequirementRequestVO;
 import com.flickzz.desk.vo.request.RequirementSkillRequestVO;
 import com.flickzz.desk.vo.request.RequirementStatusRequestVO;
@@ -42,6 +46,9 @@ class RequirementServiceTest {
 
     @Mock
     private SkillMasterRepository skillMasterRepository;
+
+    @Mock
+    private BusinessPartnerRepository businessPartnerRepository;
 
     @InjectMocks
     private RequirementService requirementService;
@@ -229,5 +236,69 @@ class RequirementServiceTest {
                         RequirementMaster.builder().requirementCode("REQ20251").build()));
 
         assertEquals(prefix + "11", requirementService.getNextRequirementCode(7L));
+    }
+
+    @Test
+    void returnsBusinessPartnerCompanyForRequirementOwnedByOrganization() {
+        CompanyMaster organization = CompanyMaster.builder().companyId(7L).build();
+        CompanyMaster firstBpCompany = CompanyMaster.builder().companyId(9L).companyName("BP Company").build();
+        CompanyMaster secondBpCompany = CompanyMaster.builder().companyId(10L).companyName("Second BP").build();
+        RequirementMaster requirement = RequirementMaster.builder().requirementId(21L).company(organization).build();
+        BusinessPartner firstAssignment = BusinessPartner.builder()
+                .businessPartnerId(30L)
+                .company(organization)
+                .mappedCompany(firstBpCompany)
+                .refNo("REF-001")
+                .build();
+        BusinessPartner secondAssignment = BusinessPartner.builder()
+                .businessPartnerId(29L)
+                .company(organization)
+                .mappedCompany(secondBpCompany)
+                .refNo("REF-002")
+                .build();
+        when(companyMasterRepository.findByCompanyIdAndIsActiveTrue(7L)).thenReturn(Optional.of(organization));
+        when(requirementMasterRepository.findByRequirementIdAndCompany_CompanyId(21L, 7L))
+                .thenReturn(Optional.of(requirement));
+        when(businessPartnerRepository
+                .findByCompany_CompanyIdAndRequirements_RequirementIdAndIsActiveTrueOrderByBusinessPartnerIdDesc(
+                        7L, 21L))
+                .thenReturn(List.of(firstAssignment, secondAssignment));
+
+        List<BusinessPartnerCompanyVO> response = requirementService.getBusinessPartnerCompany(
+                RequirementBusinessPartnerRequestVO.builder().requirementId(21L).orgId(7L).build());
+
+        assertEquals(List.of(
+                BusinessPartnerCompanyVO.builder().companyId(9L).companyName("BP Company").refNo("REF-001").build(),
+                BusinessPartnerCompanyVO.builder().companyId(10L).companyName("Second BP").refNo("REF-002").build()),
+                response);
+    }
+
+    @Test
+    void rejectsRequirementNotOwnedByRequestedOrganization() {
+        CompanyMaster organization = CompanyMaster.builder().companyId(7L).build();
+        when(companyMasterRepository.findByCompanyIdAndIsActiveTrue(7L)).thenReturn(Optional.of(organization));
+        when(requirementMasterRepository.findByRequirementIdAndCompany_CompanyId(21L, 7L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(FlickzzDeskException.class, () -> requirementService.getBusinessPartnerCompany(
+                RequirementBusinessPartnerRequestVO.builder().requirementId(21L).orgId(7L).build()));
+
+        verifyNoInteractions(businessPartnerRepository);
+    }
+
+    @Test
+    void returnsEmptyListWhenRequirementHasNoActiveBusinessPartnerAssignment() {
+        CompanyMaster organization = CompanyMaster.builder().companyId(7L).build();
+        RequirementMaster requirement = RequirementMaster.builder().requirementId(21L).company(organization).build();
+        when(companyMasterRepository.findByCompanyIdAndIsActiveTrue(7L)).thenReturn(Optional.of(organization));
+        when(requirementMasterRepository.findByRequirementIdAndCompany_CompanyId(21L, 7L))
+                .thenReturn(Optional.of(requirement));
+        when(businessPartnerRepository
+                .findByCompany_CompanyIdAndRequirements_RequirementIdAndIsActiveTrueOrderByBusinessPartnerIdDesc(
+                        7L, 21L))
+                .thenReturn(List.of());
+
+        assertEquals(List.of(), requirementService.getBusinessPartnerCompany(
+                RequirementBusinessPartnerRequestVO.builder().requirementId(21L).orgId(7L).build()));
     }
 }

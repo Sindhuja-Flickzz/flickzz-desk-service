@@ -2,15 +2,15 @@ package com.flickzz.desk.service;
 
 import com.flickzz.desk.exception.FlickzzDeskErrorCodes;
 import com.flickzz.desk.exception.FlickzzDeskException;
-import com.flickzz.desk.model.CompanyMaster;
-import com.flickzz.desk.model.RequirementMaster;
-import com.flickzz.desk.model.RequirementSkillMapping;
-import com.flickzz.desk.model.SkillMaster;
+import com.flickzz.desk.model.*;
+import com.flickzz.desk.repo.BusinessPartnerRepository;
 import com.flickzz.desk.repo.CompanyMasterRepository;
 import com.flickzz.desk.repo.RequirementMasterRepository;
 import com.flickzz.desk.repo.SkillMasterRepository;
+import com.flickzz.desk.vo.BusinessPartnerCompanyVO;
 import com.flickzz.desk.vo.RequirementMasterVO;
 import com.flickzz.desk.vo.RequirementSkillVO;
+import com.flickzz.desk.vo.request.RequirementBusinessPartnerRequestVO;
 import com.flickzz.desk.vo.request.RequirementRequestVO;
 import com.flickzz.desk.vo.request.RequirementSkillRequestVO;
 import com.flickzz.desk.vo.request.RequirementStatusRequestVO;
@@ -29,13 +29,16 @@ public class RequirementService {
     private final RequirementMasterRepository requirementMasterRepository;
     private final CompanyMasterRepository companyMasterRepository;
     private final SkillMasterRepository skillMasterRepository;
+    private final BusinessPartnerRepository businessPartnerRepository;
 
     public RequirementService(RequirementMasterRepository requirementMasterRepository,
                               CompanyMasterRepository companyMasterRepository,
-                              SkillMasterRepository skillMasterRepository) {
+                              SkillMasterRepository skillMasterRepository,
+                              BusinessPartnerRepository businessPartnerRepository) {
         this.requirementMasterRepository = requirementMasterRepository;
         this.companyMasterRepository = companyMasterRepository;
         this.skillMasterRepository = skillMasterRepository;
+        this.businessPartnerRepository = businessPartnerRepository;
     }
 
     @Transactional
@@ -297,6 +300,32 @@ public class RequirementService {
                 .max()
                 .orElse(0L);
         return prefix + Math.addExact(maxSequence, 1L);
+    }
+
+    @Transactional(readOnly = true)
+    public List<BusinessPartnerCompanyVO> getBusinessPartnerCompany(RequirementBusinessPartnerRequestVO request) {
+        if (request == null || request.getRequirementId() == null || request.getRequirementId() <= 0
+                || request.getOrgId() == null || request.getOrgId() <= 0) {
+            throw invalid("requirementId and orgId");
+        }
+
+        CompanyMaster organization = getActiveCompany(request.getOrgId());
+        requirementMasterRepository
+                .findByRequirementIdAndCompany_CompanyId(request.getRequirementId(), organization.getCompanyId())
+                .orElseThrow(() -> new FlickzzDeskException(FlickzzDeskErrorCodes.DOES_NOT_EXIST,
+                        "Requirement doesn't exist for the requested organization."));
+
+        List<BusinessPartner> businessPartner = businessPartnerRepository
+                .findByCompany_CompanyIdAndRequirements_RequirementIdAndIsActiveTrueOrderByBusinessPartnerIdDesc(
+                        organization.getCompanyId(), request.getRequirementId());
+
+        return businessPartner.stream()
+                .map(assignment -> BusinessPartnerCompanyVO.builder()
+                        .companyId(assignment.getMappedCompany().getCompanyId())
+                        .companyName(assignment.getMappedCompany().getCompanyName())
+                        .refNo(assignment.getRefNo())
+                        .build())
+                .toList();
     }
 
     private record ResolvedSkill(String key, SkillMaster skill, String skillName) {

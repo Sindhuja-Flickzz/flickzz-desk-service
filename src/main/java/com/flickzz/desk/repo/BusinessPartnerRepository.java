@@ -61,6 +61,10 @@ public interface BusinessPartnerRepository extends JpaRepository<BusinessPartner
 
     Optional<BusinessPartner> findByBusinessPartnerIdAndIsActive(Long businessPartnerId, Boolean active);
 
+    @EntityGraph(attributePaths = "mappedCompany")
+    List<BusinessPartner> findByCompany_CompanyIdAndRequirements_RequirementIdAndIsActiveTrueOrderByBusinessPartnerIdDesc(
+            Long companyId, Long requirementId);
+
     @Query(value = """
             SELECT *
             FROM FD_BUSINESS_PARTNER
