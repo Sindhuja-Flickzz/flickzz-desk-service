@@ -1,35 +1,22 @@
 package com.flickzz.desk.controller;
 
-import static com.flickzz.desk.config.FlickzzDeskConstants.ENTRY;
-import static com.flickzz.desk.config.FlickzzDeskConstants.EXIT;
-import static com.flickzz.desk.config.FlickzzDeskConstants.ROLE;
-import static com.flickzz.desk.config.FlickzzDeskResponseHandler.handleSuccessResponse;
-import static com.flickzz.desk.config.FlickzzDeskSuccessCodes.CREATE_SUCCESS;
-import static com.flickzz.desk.config.FlickzzDeskSuccessCodes.DELETE_SUCCESS;
-import static com.flickzz.desk.config.FlickzzDeskSuccessCodes.FETCH_SUCCESS;
-import static com.flickzz.desk.config.FlickzzDeskUtility.generateLog;
-import static com.flickzz.desk.config.FlickzzDeskUtility.getDescription;
-
-import java.util.List;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
 import com.flickzz.desk.config.FlickzzDeskResponse;
 import com.flickzz.desk.service.RoleService;
 import com.flickzz.desk.vo.RoleMasterVO;
 import com.flickzz.desk.vo.request.RoleRequestVO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+import static com.flickzz.desk.config.FlickzzDeskConstants.*;
+import static com.flickzz.desk.config.FlickzzDeskResponseHandler.handleSuccessResponse;
+import static com.flickzz.desk.config.FlickzzDeskSuccessCodes.*;
+import static com.flickzz.desk.config.FlickzzDeskUtility.generateLog;
+import static com.flickzz.desk.config.FlickzzDeskUtility.getDescription;
 
 @CrossOrigin
 @RestController
@@ -53,7 +40,16 @@ public class RoleController {
     @GetMapping("/list/{orgId}")
     public ResponseEntity<FlickzzDeskResponse> listRoles(@PathVariable Long orgId) {
         log.info(generateLog(ENTRY, this.getClass().getName()));
-        List<RoleMasterVO> response = roleService.listRoles(orgId);
+        List<RoleMasterVO> response = roleService.listRoles(orgId, INACTIVE);
+        log.info(generateLog(EXIT, this.getClass().getName()));
+        return handleSuccessResponse(FETCH_SUCCESS,
+                getDescription(FETCH_SUCCESS.getDescription(), ROLE), response);
+    }
+
+    @GetMapping("/active/list/{orgId}")
+    public ResponseEntity<FlickzzDeskResponse> listActiveRoles(@PathVariable Long orgId) {
+        log.info(generateLog(ENTRY, this.getClass().getName()));
+        List<RoleMasterVO> response = roleService.listRoles(orgId, ACTIVE);
         log.info(generateLog(EXIT, this.getClass().getName()));
         return handleSuccessResponse(FETCH_SUCCESS,
                 getDescription(FETCH_SUCCESS.getDescription(), ROLE), response);

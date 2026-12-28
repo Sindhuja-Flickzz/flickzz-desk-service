@@ -1,8 +1,10 @@
 package com.flickzz.desk.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -20,15 +22,22 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.flickzz.desk.exception.FlickzzDeskException;
+import com.flickzz.desk.model.AgentMaster;
+import com.flickzz.desk.model.AgentSkillsMapping;
 import com.flickzz.desk.model.BusinessPartner;
 import com.flickzz.desk.model.CompanyMaster;
 import com.flickzz.desk.model.RequirementMaster;
+import com.flickzz.desk.model.RequirementSkillMapping;
 import com.flickzz.desk.model.SkillMaster;
+import com.flickzz.desk.repo.AgentMasterRepository;
+import com.flickzz.desk.repo.AgentSkillsMappingRepository;
 import com.flickzz.desk.repo.BusinessPartnerRepository;
 import com.flickzz.desk.repo.CompanyMasterRepository;
 import com.flickzz.desk.repo.RequirementMasterRepository;
 import com.flickzz.desk.repo.SkillMasterRepository;
 import com.flickzz.desk.vo.BusinessPartnerCompanyVO;
+import com.flickzz.desk.vo.AgentRequirementValidationVO;
+import com.flickzz.desk.vo.request.AgentRequirementValidationRequestVO;
 import com.flickzz.desk.vo.RequirementMasterVO;
 import com.flickzz.desk.vo.request.RequirementBusinessPartnerRequestVO;
 import com.flickzz.desk.vo.request.RequirementRequestVO;
@@ -49,6 +58,12 @@ class RequirementServiceTest {
 
     @Mock
     private BusinessPartnerRepository businessPartnerRepository;
+
+    @Mock
+    private AgentMasterRepository agentMasterRepository;
+
+    @Mock
+    private AgentSkillsMappingRepository agentSkillsMappingRepository;
 
     @InjectMocks
     private RequirementService requirementService;
@@ -300,5 +315,125 @@ class RequirementServiceTest {
 
         assertEquals(List.of(), requirementService.getBusinessPartnerCompany(
                 RequirementBusinessPartnerRequestVO.builder().requirementId(21L).orgId(7L).build()));
+    }
+
+    @Test
+    void validatesAgentWhenEveryRequiredSkillAndExperienceMatches() {
+        RequirementMaster requirement = requirementWithSkills("Java");
+        AgentMaster agent = AgentMaster.builder().agentId(50L).mailId("dev@bp.com").build();
+        SkillMaster java = SkillMaster.builder().skillId(12L).skillName("java").isActive(true).build();
+        AgentSkillsMapping javaExperience = AgentSkillsMapping.builder()
+                .agent(agent)
+                .skill(java)
+                .experienceYears(3)
+                .experienceMonths(6)
+                .isActive(true)
+                .build();
+        configureValidation(requirement, agent, List.of(javaExperience));
+
+        List<AgentRequirementValidationVO> response = requirementService.validateAgentForRequirement(
+                validationRequest());
+
+        assertTrue(response.get(0).isMatches());
+        assertEquals(1, response.get(0).getSkills().size());
+        assertTrue(response.get(0).getSkills().get(0).isSkillMatched());
+        assertTrue(response.get(0).getSkills().get(0).isExperienceMatched());
+        assertEquals(3, response.get(0).getSkills().get(0).getExperienceYears());
+    }
+
+    @Test
+    void doesNotValidateWhenAnyRequiredSkillIsMissingOrExperienceIsTooLow() {
+        RequirementMaster requirement = requirementWithSkills("Java", "Python");
+        AgentMaster agent = AgentMaster.builder().agentId(50L).mailId("dev@bp.com").build();
+        SkillMaster java = SkillMaster.builder().skillId(12L).skillName("Java").isActive(true).build();
+        AgentSkillsMapping javaExperience = AgentSkillsMapping.builder()
+                .agent(agent)
+                .skill(java)
+                .experienceYears(1)
+                .experienceMonths(11)
+                .isActive(true)
+                .build();
+        configureValidation(requirement, agent, List.of(javaExperience));
+
+        List<AgentRequirementValidationVO> response = requirementService.validateAgentForRequirement(
+                validationRequest());
+
+        assertFalse(response.get(0).isMatches());
+        assertFalse(response.get(0).getSkills().get(0).isExperienceMatched());
+        assertFalse(response.get(0).getSkills().get(1).isSkillMatched());
+    }
+
+    @Test
+    void returnsValidityForEachRequestedAgentAndMarksUnknownAgentInvalid() {
+        RequirementMaster requirement = requirementWithSkills("Java");
+        AgentMaster agent = AgentMaster.builder().agentId(50L).mailId("dev@bp.com").build();
+        SkillMaster java = SkillMaster.builder().skillId(12L).skillName("Java").isActive(true).build();
+        AgentSkillsMapping javaExperience = AgentSkillsMapping.builder()
+                .agent(agent)
+                .skill(java)
+                .experienceYears(3)
+                .experienceMonths(0)
+                .isActive(true)
+                .build();
+        configureValidation(requirement, agent, List.of(javaExperience));
+        AgentRequirementValidationRequestVO request = validationRequest();
+        request.setBpAgentEmails(List.of("dev@bp.com", "unknown@bp.com"));
+
+        List<AgentRequirementValidationVO> responses =
+                requirementService.validateAgentForRequirement(request);
+
+        assertEquals(2, responses.size());
+        assertEquals("dev@bp.com", responses.get(0).getBpAgentEmail());
+        assertTrue(responses.get(0).isMatches());
+        assertEquals("unknown@bp.com", responses.get(1).getBpAgentEmail());
+        assertFalse(responses.get(1).isMatches());
+    }
+
+    private RequirementMaster requirementWithSkills(String... skillNames) {
+        CompanyMaster organization = CompanyMaster.builder().companyId(7L).build();
+        RequirementMaster requirement = RequirementMaster.builder()
+                .requirementId(21L)
+                .company(organization)
+                .minimumExperience(2)
+                .maximumExperience(5)
+                .isActive(true)
+                .build();
+        requirement.setRequirementSkills(java.util.Arrays.stream(skillNames)
+                .map(skillName -> RequirementSkillMapping.builder()
+                        .requirement(requirement)
+                        .skillName(skillName)
+                        .build())
+                .toList());
+        return requirement;
+    }
+
+    private void configureValidation(RequirementMaster requirement, AgentMaster agent,
+                                    List<AgentSkillsMapping> agentSkills) {
+        CompanyMaster organization = CompanyMaster.builder().companyId(7L).isActive(true).build();
+        CompanyMaster partnerCompany = CompanyMaster.builder().companyId(9L).isActive(true).build();
+        when(companyMasterRepository.findByCompanyIdAndIsActiveTrue(7L)).thenReturn(Optional.of(organization));
+        when(companyMasterRepository.findByCompanyIdAndIsActiveTrue(9L)).thenReturn(Optional.of(partnerCompany));
+        when(requirementMasterRepository.findByRequirementIdAndCompany_CompanyIdAndIsActiveTrue(21L, 7L))
+                .thenReturn(Optional.of(requirement));
+        when(businessPartnerRepository
+                .findByCompany_CompanyIdAndRequirements_RequirementIdAndIsActiveTrueOrderByBusinessPartnerIdDesc(
+                        7L, 21L))
+                .thenReturn(List.of(BusinessPartner.builder()
+                        .mappedCompany(partnerCompany)
+                        .build()));
+        when(agentMasterRepository
+                .findFirstByMailIdIgnoreCaseAndOrganization_CompanyIdAndIsActiveTrueOrderByAgentIdAsc(
+                        "dev@bp.com", 9L))
+                .thenReturn(Optional.of(agent));
+        when(agentSkillsMappingRepository.findByAgentAgentIdAndIsActiveTrue(50L)).thenReturn(agentSkills);
+    }
+
+    private AgentRequirementValidationRequestVO validationRequest() {
+        return AgentRequirementValidationRequestVO.builder()
+                .requirementId(21L)
+                .orgId(7L)
+                .bpOrgId(9L)
+                .bpAgentEmails(List.of("dev@bp.com"))
+                .build();
     }
 }

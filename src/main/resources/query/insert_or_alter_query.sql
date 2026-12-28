@@ -1,0 +1,2 @@
+ALTER TABLE FD_USER
+    DROP CONSTRAINT IF EXISTS fd_user_phone_number_key;

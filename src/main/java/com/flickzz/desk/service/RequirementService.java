@@ -3,13 +3,18 @@ package com.flickzz.desk.service;
 import com.flickzz.desk.exception.FlickzzDeskErrorCodes;
 import com.flickzz.desk.exception.FlickzzDeskException;
 import com.flickzz.desk.model.*;
+import com.flickzz.desk.repo.AgentMasterRepository;
+import com.flickzz.desk.repo.AgentSkillsMappingRepository;
 import com.flickzz.desk.repo.BusinessPartnerRepository;
 import com.flickzz.desk.repo.CompanyMasterRepository;
 import com.flickzz.desk.repo.RequirementMasterRepository;
 import com.flickzz.desk.repo.SkillMasterRepository;
+import com.flickzz.desk.vo.AgentRequirementSkillMatchVO;
+import com.flickzz.desk.vo.AgentRequirementValidationVO;
 import com.flickzz.desk.vo.BusinessPartnerCompanyVO;
 import com.flickzz.desk.vo.RequirementMasterVO;
 import com.flickzz.desk.vo.RequirementSkillVO;
+import com.flickzz.desk.vo.request.AgentRequirementValidationRequestVO;
 import com.flickzz.desk.vo.request.RequirementBusinessPartnerRequestVO;
 import com.flickzz.desk.vo.request.RequirementRequestVO;
 import com.flickzz.desk.vo.request.RequirementSkillRequestVO;
@@ -30,15 +35,21 @@ public class RequirementService {
     private final CompanyMasterRepository companyMasterRepository;
     private final SkillMasterRepository skillMasterRepository;
     private final BusinessPartnerRepository businessPartnerRepository;
+    private final AgentMasterRepository agentMasterRepository;
+    private final AgentSkillsMappingRepository agentSkillsMappingRepository;
 
     public RequirementService(RequirementMasterRepository requirementMasterRepository,
                               CompanyMasterRepository companyMasterRepository,
                               SkillMasterRepository skillMasterRepository,
-                              BusinessPartnerRepository businessPartnerRepository) {
+                              BusinessPartnerRepository businessPartnerRepository,
+                              AgentMasterRepository agentMasterRepository,
+                              AgentSkillsMappingRepository agentSkillsMappingRepository) {
         this.requirementMasterRepository = requirementMasterRepository;
         this.companyMasterRepository = companyMasterRepository;
         this.skillMasterRepository = skillMasterRepository;
         this.businessPartnerRepository = businessPartnerRepository;
+        this.agentMasterRepository = agentMasterRepository;
+        this.agentSkillsMappingRepository = agentSkillsMappingRepository;
     }
 
     @Transactional
@@ -326,6 +337,102 @@ public class RequirementService {
                         .refNo(assignment.getRefNo())
                         .build())
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AgentRequirementValidationVO> validateAgentForRequirement(AgentRequirementValidationRequestVO request) {
+        if (request == null || request.getRequirementId() == null || request.getRequirementId() <= 0
+                || request.getOrgId() == null || request.getOrgId() <= 0
+                || request.getBpOrgId() == null || request.getBpOrgId() <= 0
+                || request.getBpAgentEmails() == null || request.getBpAgentEmails().isEmpty()
+                || request.getBpAgentEmails().stream().anyMatch(email -> !StringUtils.hasText(email))) {
+            throw invalid("requirementId, orgId, bpOrgId and bpAgentEmails");
+        }
+
+        CompanyMaster organization = getActiveCompany(request.getOrgId());
+        getActiveCompany(request.getBpOrgId());
+        RequirementMaster requirement = requirementMasterRepository
+                .findByRequirementIdAndCompany_CompanyIdAndIsActiveTrue(
+                        request.getRequirementId(), organization.getCompanyId())
+                .orElseThrow(() -> new FlickzzDeskException(FlickzzDeskErrorCodes.DOES_NOT_EXIST,
+                        "Requirement doesn't exist or is inactive for the requested organization."));
+
+        boolean partnerAssigned = businessPartnerRepository
+                .findByCompany_CompanyIdAndRequirements_RequirementIdAndIsActiveTrueOrderByBusinessPartnerIdDesc(
+                        organization.getCompanyId(), requirement.getRequirementId())
+                .stream()
+                .anyMatch(partner -> partner.getMappedCompany().getCompanyId().equals(request.getBpOrgId()));
+        if (!partnerAssigned) {
+            throw new FlickzzDeskException(FlickzzDeskErrorCodes.DOES_NOT_EXIST,
+                    "Business partner isn't assigned to the requested requirement.");
+        }
+
+        return request.getBpAgentEmails().stream()
+                .map(email -> validateAgent(requirement, email.trim(), request.getBpOrgId()))
+                .toList();
+    }
+
+    private AgentRequirementValidationVO validateAgent(RequirementMaster requirement, String email,
+                                                        Long bpOrgId) {
+        AgentMaster agent = agentMasterRepository
+                .findFirstByMailIdIgnoreCaseAndOrganization_CompanyIdAndIsActiveTrueOrderByAgentIdAsc(email, bpOrgId)
+                .orElse(null);
+        if (agent == null) {
+            return AgentRequirementValidationVO.builder()
+                    .bpAgentEmail(email)
+                    .matches(false)
+                    .build();
+        }
+
+        List<AgentSkillsMapping> agentSkills = agentSkillsMappingRepository
+                .findByAgentAgentIdAndIsActiveTrue(agent.getAgentId());
+
+        List<AgentRequirementSkillMatchVO> skillMatches = requirement.getRequirementSkills().stream()
+                .map(requiredSkill -> {
+                    String requiredSkillName = requiredSkill.getSkillName();
+                    AgentSkillsMapping agentSkill = agentSkills.stream()
+                            .filter(mapping -> Boolean.TRUE.equals(mapping.getSkill().getIsActive()))
+                            .filter(mapping -> mapping.getSkill().getSkillName()
+                                    .equalsIgnoreCase(requiredSkillName.trim()))
+                            .findFirst()
+                            .orElse(null);
+                    if (agentSkill == null) {
+                        return AgentRequirementSkillMatchVO.builder()
+                                .skillName(requiredSkillName)
+                                .skillMatched(false)
+                                .experienceMatched(false)
+                                .build();
+                    }
+
+                    boolean experienceMatched = isExperienceInRange(agentSkill,
+                            requirement.getMinimumExperience(), requirement.getMaximumExperience());
+                    return AgentRequirementSkillMatchVO.builder()
+                            .skillName(requiredSkillName)
+                            .skillMatched(true)
+                            .experienceMatched(experienceMatched)
+                            .experienceYears(agentSkill.getExperienceYears())
+                            .experienceMonths(agentSkill.getExperienceMonths())
+                            .build();
+                })
+                .toList();
+
+        boolean matches = !skillMatches.isEmpty()
+                && skillMatches.stream().allMatch(skill -> skill.isSkillMatched() && skill.isExperienceMatched());
+        return AgentRequirementValidationVO.builder()
+                .requirementId(requirement.getRequirementId())
+                .bpAgentEmail(agent.getMailId())
+                .matches(matches)
+                .minimumExperience(requirement.getMinimumExperience())
+                .maximumExperience(requirement.getMaximumExperience())
+                .skills(skillMatches)
+                .build();
+    }
+
+    private boolean isExperienceInRange(AgentSkillsMapping agentSkill, Integer minimumExperience,
+                                        Integer maximumExperience) {
+        long experienceMonths = agentSkill.getExperienceYears() * 12L + agentSkill.getExperienceMonths();
+        return experienceMonths >= minimumExperience * 12L
+                && (maximumExperience == null || experienceMonths <= maximumExperience * 12L);
     }
 
     private record ResolvedSkill(String key, SkillMaster skill, String skillName) {

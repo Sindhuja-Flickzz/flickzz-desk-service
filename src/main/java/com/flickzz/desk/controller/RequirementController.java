@@ -2,8 +2,10 @@ package com.flickzz.desk.controller;
 
 import com.flickzz.desk.config.FlickzzDeskResponse;
 import com.flickzz.desk.service.RequirementService;
+import com.flickzz.desk.vo.AgentRequirementValidationVO;
 import com.flickzz.desk.vo.BusinessPartnerCompanyVO;
 import com.flickzz.desk.vo.RequirementMasterVO;
+import com.flickzz.desk.vo.request.AgentRequirementValidationRequestVO;
 import com.flickzz.desk.vo.request.RequirementBusinessPartnerRequestVO;
 import com.flickzz.desk.vo.request.RequirementRequestVO;
 import com.flickzz.desk.vo.request.RequirementStatusRequestVO;
@@ -108,5 +110,15 @@ public class RequirementController {
         log.info(generateLog(EXIT, this.getClass().getName()));
         return handleSuccessResponse(FETCH_SUCCESS,
                 getDescription(FETCH_SUCCESS.getDescription(), "Business Partner Company"), response);
+    }
+
+    @PostMapping("/validate-agent")
+    public ResponseEntity<FlickzzDeskResponse> validateAgentForRequirement(
+            @RequestBody AgentRequirementValidationRequestVO request) {
+        log.info(generateLog(ENTRY, this.getClass().getName()));
+        List<AgentRequirementValidationVO> response = requirementService.validateAgentForRequirement(request);
+        log.info(generateLog(EXIT, this.getClass().getName()));
+        return handleSuccessResponse(FETCH_SUCCESS,
+                getDescription(FETCH_SUCCESS.getDescription(), "Agent requirement validation"), response);
     }
 }

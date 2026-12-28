@@ -25,6 +25,9 @@ public interface AgentMasterRepository extends JpaRepository<AgentMaster, Long> 
 
 	Optional<AgentMaster> findFirstByMailIdAndIsActiveTrueOrderByAgentIdAsc(String emailId);
 
+	Optional<AgentMaster> findFirstByMailIdIgnoreCaseAndOrganization_CompanyIdAndIsActiveTrueOrderByAgentIdAsc(
+			String emailId, Long organizationId);
+
     boolean existsByCalendarMaster_CalendarIdAndIsActiveTrue(Long calendarId);
 
 	List<AgentMaster> findAllByOrganization_CompanyIdAndIsActiveTrue(Long orgId);
