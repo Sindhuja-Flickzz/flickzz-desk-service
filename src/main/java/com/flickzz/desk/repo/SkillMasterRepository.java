@@ -15,6 +15,10 @@ public interface SkillMasterRepository extends JpaRepository<SkillMaster, Long> 
 
 	Optional<SkillMaster> findBySkillNameAndCompany_CompanyId(String skillName, Long companyId);
 
+	Optional<SkillMaster> findBySkillNameAndCompany_CompanyIdAndIsActiveTrue(String skillName, Long companyId);
+
+	Optional<SkillMaster> findBySkillIdAndCompany_CompanyIdAndIsActiveTrue(Long skillId, Long companyId);
+
 	List<SkillMaster> findAllByCompany_CompanyId(Long companyId);
 
 }
