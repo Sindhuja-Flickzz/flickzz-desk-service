@@ -1,217 +1,213 @@
 package com.flickzz.desk.service;
 
-import static com.flickzz.desk.config.FlickzzDeskConstants.*;
-import static com.flickzz.desk.config.FlickzzDeskUtility.generateLog;
-import static com.flickzz.desk.config.FlickzzDeskUtility.getDescription;
-import static com.flickzz.desk.exception.FlickzzDeskErrorCodes.*;
-
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
-
+import com.flickzz.desk.exception.FlickzzDeskException;
+import com.flickzz.desk.mapper.CommonMapper;
+import com.flickzz.desk.model.*;
+import com.flickzz.desk.repo.*;
+import com.flickzz.desk.vo.BusinessPartnerVO;
+import com.flickzz.desk.vo.CompanyMasterVO;
 import com.flickzz.desk.vo.request.CompanyMasterRequestVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import com.flickzz.desk.exception.FlickzzDeskException;
-import com.flickzz.desk.mapper.CommonMapper;
-import com.flickzz.desk.model.*;
-import com.flickzz.desk.repo.*;
-import com.flickzz.desk.vo.*;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import static com.flickzz.desk.config.FlickzzDeskConstants.*;
+import static com.flickzz.desk.config.FlickzzDeskUtility.generateLog;
+import static com.flickzz.desk.config.FlickzzDeskUtility.getDescription;
+import static com.flickzz.desk.exception.FlickzzDeskErrorCodes.*;
 
 @Service
 public class CompanyService {
 
-	private static final Logger log = LoggerFactory.getLogger(CompanyService.class);
+    private static final Logger log = LoggerFactory.getLogger(CompanyService.class);
+    @Autowired
+    CompanyMasterRepository companyMasterRepository;
+    @Autowired
+    StateMasterRepository stateMasterRepository;
+    @Autowired
+    CityMasterRepository cityMasterRepository;
+    @Autowired
+    BusinessPartnerRepository businessPartnerRepository;
+    @Autowired
+    CompanyApproverRepository companyApproverRepository;
+    @Autowired
+    AgentMasterRepository agentMasterRepository;
+    @Autowired
+    private CountryMasterRepository countryMasterRepository;
+    @Autowired
+    private CommonMapper mapper;
 
-	@Autowired
-	private CountryMasterRepository countryMasterRepository;
+    public CompanyMasterVO getCompanyInfo(String companyId) {
+        log.info(generateLog("getCompanyInfo", this.getClass().getName()));
+        try {
+            CompanyMaster entity = companyMasterRepository.findById(Long.valueOf(companyId))
+                    .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
+                            getDescription(DOES_NOT_EXIST.getDescription(), COMPANY)));
+            return mapper.toCompanyMasterVO(entity);
+        } catch (FlickzzDeskException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Exception in getCompanyInfo method in CompanyService");
+            throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
+        }
+    }
 
-	@Autowired
-	CompanyMasterRepository companyMasterRepository;
+    public CompanyMasterVO updateCompany(CompanyMasterRequestVO request) {
+        log.info(generateLog("updateCompany", this.getClass().getName()));
+        try {
+            if (request == null || request.getCompanyId() == null) {
+                throw new FlickzzDeskException(DOES_NOT_EXIST,
+                        getDescription(DOES_NOT_EXIST.getDescription(), COMPANY));
+            }
 
-	@Autowired
-	StateMasterRepository stateMasterRepository;
+            if (request.getApproverIds() == null || request.getApproverIds().isEmpty()) {
+                throw new FlickzzDeskException(INVALID_FIELD,
+                        getDescription(INVALID_FIELD.getDescription(), APPROVERS));
+            }
 
-	@Autowired
-	CityMasterRepository cityMasterRepository;
+            Optional<CountryMaster> country = countryMasterRepository.findByCountryIdAndIsActiveTrue(request.getCountryId());
+            if (country.isEmpty()) {
+                throw new FlickzzDeskException(DOES_NOT_EXIST,
+                        getDescription(DOES_NOT_EXIST.getDescription(), CURRENCY));
+            }
 
-	@Autowired
-	BusinessPartnerRepository businessPartnerRepository;
+            Optional<StateMaster> state = stateMasterRepository.findById(request.getStateId());
+            if (state.isEmpty()) {
+                throw new FlickzzDeskException(DOES_NOT_EXIST, getDescription(DOES_NOT_EXIST.getDescription(), STATE));
+            }
 
-	@Autowired
-	CompanyApproverRepository companyApproverRepository;
+            Optional<CityMaster> city = cityMasterRepository.findByCityIdAndIsActiveTrue(request.getCityId());
+            if (city.isEmpty()) {
+                throw new FlickzzDeskException(DOES_NOT_EXIST, getDescription(DOES_NOT_EXIST.getDescription(), CITY));
+            }
 
-	@Autowired
-	AgentMasterRepository agentMasterRepository;
+            CompanyMaster existing = companyMasterRepository.findByCompanyId(request.getCompanyId())
+                    .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
+                            getDescription(DOES_NOT_EXIST.getDescription(), COMPANY)));
 
-	@Autowired
-	private CommonMapper mapper;
+            // Validate and load approvers
+            List<CompanyApprover> approvers = new java.util.ArrayList<>();
+            Integer level = 1;
+            for (Long approverId : request.getApproverIds()) {
+                AgentMaster agent = agentMasterRepository.findById(approverId)
+                        .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
+                                getDescription(DOES_NOT_EXIST.getDescription(), "Approver")));
 
-	public CompanyMasterVO getCompanyInfo(String companyId) {
-		log.info(generateLog("getCompanyInfo", this.getClass().getName()));
-		try {
-			CompanyMaster entity = companyMasterRepository.findById(Long.valueOf(companyId))
-					.orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
-							getDescription(DOES_NOT_EXIST.getDescription(), COMPANY)));
-			return mapper.toCompanyMasterVO(entity);
-		} catch (FlickzzDeskException e) {
-			throw e;
-		} catch (Exception e) {
-			log.error("Exception in getCompanyInfo method in CompanyService");
-			throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
-		}
-	}
+                // Validate that agent belongs to the same organization
+                if (!agent.getOrganization().getCompanyId().equals(existing.getCompanyId())) {
+                    throw new FlickzzDeskException(INVALID_FIELD,
+                            getDescription(INVALID_FIELD.getDescription(), "Approver belongs to different organization"));
+                }
 
-	public CompanyMasterVO updateCompany(CompanyMasterRequestVO request) {
-		log.info(generateLog("updateCompany", this.getClass().getName()));
-		try {
-			if (request == null || request.getCompanyId() == null) {
-				throw new FlickzzDeskException(DOES_NOT_EXIST,
-						getDescription(DOES_NOT_EXIST.getDescription(), COMPANY));
-			}
+                CompanyApprover approver = mapper.toCompanyApproverEntity(agent, existing, level,
+                        request.getUpdatedBy(), request.getIsUpdatedByAdmin());
+                approvers.add(approver);
+                level++;
+            }
 
-			if (request.getApproverIds() == null || request.getApproverIds().isEmpty()) {
-				throw new FlickzzDeskException(INVALID_FIELD,
-						getDescription(INVALID_FIELD.getDescription(), APPROVERS));
-			}
+            existing.setIsActive(ACTIVE);
+            existing.setCompanyName(request.getCompanyName());
+            existing.setCountry(country.get());
+            existing.setState(state.get());
+            existing.setCity(city.get());
+            existing.setPinCode(request.getPinCode());
+            existing.setAddressLine1(request.getAddressLine1());
+            existing.setAddressLine2(request.getAddressLine2());
+            existing.setEmployeeSize(request.getEmployeeSize());
+            existing.setUpdatedBy(request.getUpdatedBy());
+            existing.setEnforceApprovalHierarchy(request.getEnforceApprovalHierarchy());
+            existing.getApprovers().clear();
+            existing.getApprovers().addAll(approvers);
 
-			Optional<CountryMaster> country = countryMasterRepository.findByCountryIdAndIsActiveTrue(request.getCountryId());
-			if (country.isEmpty()) {
-				throw new FlickzzDeskException(DOES_NOT_EXIST,
-						getDescription(DOES_NOT_EXIST.getDescription(), CURRENCY));
-			}
+            companyMasterRepository.save(existing);
 
-			Optional<StateMaster> state = stateMasterRepository.findById(request.getStateId());
-			if (state.isEmpty()) {
-				throw new FlickzzDeskException(DOES_NOT_EXIST, getDescription(DOES_NOT_EXIST.getDescription(), STATE));
-			}
+            return mapper.toCompanyMasterVO(existing);
+        } catch (FlickzzDeskException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Exception in updateCompany method in CompanyService");
+            throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
+        }
+    }
 
-			Optional<CityMaster> city = cityMasterRepository.findByCityIdAndIsActiveTrue(request.getCityId());
-			if (city.isEmpty()) {
-				throw new FlickzzDeskException(DOES_NOT_EXIST, getDescription(DOES_NOT_EXIST.getDescription(), CITY));
-			}
+    public void deleteCompany(String companyId) {
+        log.info(generateLog("deleteCompany", this.getClass().getName()));
+        try {
+            CompanyMaster existing = companyMasterRepository
+                    .findById(companyId != null ? Long.valueOf(companyId) : null)
+                    .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
+                            getDescription(DOES_NOT_EXIST.getDescription(), COMPANY)));
+            existing.setIsActive(DEACTIVATE);
+            companyMasterRepository.save(existing);
+        } catch (FlickzzDeskException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Exception in deleteCompany method in CompanyService");
+            throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
+        }
+    }
 
-			CompanyMaster existing = companyMasterRepository.findByCompanyId(request.getCompanyId())
-					.orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
-							getDescription(DOES_NOT_EXIST.getDescription(), COMPANY)));
+    public List<CompanyMasterVO> listCompanies() {
+        log.info(generateLog("listCompanies", this.getClass().getName()));
+        try {
+            return companyMasterRepository.findByIsActive(ACTIVE).stream().map(mapper::toCompanyMasterVO).toList();
+        } catch (FlickzzDeskException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Exception in listCompanies method in CompanyService");
+            throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
+        }
+    }
 
-			// Validate and load approvers
-			List<CompanyApprover> approvers = new java.util.ArrayList<>();
-			Integer level = 1;
-			for (Long approverId : request.getApproverIds()) {
-				AgentMaster agent = agentMasterRepository.findById(approverId)
-						.orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
-								getDescription(DOES_NOT_EXIST.getDescription(), "Approver")));
+    public List<BusinessPartnerVO> listServiceProviderList(Long orgId, Boolean status) {
+        log.info(generateLog("listServiceProviderList", this.getClass().getName()));
+        try {
+            List<BusinessPartner> businessPartners;
+            if (status) {
+                businessPartners = businessPartnerRepository.findActivePartnersByCompany(orgId,
+                        ACTIVE);
+            } else {
+                businessPartners = businessPartnerRepository.findPartnersByCompany(orgId);
+            }
 
-				// Validate that agent belongs to the same organization
-				if (!agent.getOrganization().getCompanyId().equals(existing.getCompanyId())) {
-					throw new FlickzzDeskException(INVALID_FIELD,
-							getDescription(INVALID_FIELD.getDescription(), "Approver belongs to different organization"));
-				}
+            businessPartners = businessPartners.stream().map(bp -> {
 
-				CompanyApprover approver = mapper.toCompanyApproverEntity(agent, existing, level,
-						request.getUpdatedBy(), request.getIsUpdatedByAdmin());
-				approvers.add(approver);
-				level++;
-			}
+                if (bp.getMappedCompany() != null && orgId == bp.getMappedCompany().getCompanyId()) {
 
-			existing.setIsActive(ACTIVE);
-			existing.setCompanyName(request.getCompanyName());
-			existing.setCountry(country.get());
-			existing.setState(state.get());
-			existing.setCity(city.get());
-			existing.setPinCode(request.getPinCode());
-			existing.setAddressLine1(request.getAddressLine1());
-			existing.setAddressLine2(request.getAddressLine2());
-			existing.setEmployeeSize(request.getEmployeeSize());
-			existing.setUpdatedBy(request.getUpdatedBy());
-			existing.setEnforceApprovalHierarchy(request.getEnforceApprovalHierarchy());
-			existing.getApprovers().clear();
-			existing.getApprovers().addAll(approvers);
-			
-			companyMasterRepository.save(existing);
+                    CompanyMaster temp = bp.getCompany();
 
-			return mapper.toCompanyMasterVO(existing);
-		} catch (FlickzzDeskException e) {
-			throw e;
-		} catch (Exception e) {
-			log.error("Exception in updateCompany method in CompanyService");
-			throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
-		}
-	}
+                    bp.setCompany(bp.getMappedCompany());
+                    bp.setMappedCompany(temp);
+                }
 
-	public void deleteCompany(String companyId) {
-		log.info(generateLog("deleteCompany", this.getClass().getName()));
-		try {
-			CompanyMaster existing = companyMasterRepository
-					.findById(companyId != null ? Long.valueOf(companyId) : null)
-					.orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
-							getDescription(DOES_NOT_EXIST.getDescription(), COMPANY)));
-			existing.setIsActive(DEACTIVATE);
-			companyMasterRepository.save(existing);
-		} catch (FlickzzDeskException e) {
-			throw e;
-		} catch (Exception e) {
-			log.error("Exception in deleteCompany method in CompanyService");
-			throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
-		}
-	}
+                return bp;
+            }).toList();
 
-	public List<CompanyMasterVO> listCompanies() {
-		log.info(generateLog("listCompanies", this.getClass().getName()));
-		try {
-			return companyMasterRepository.findByIsActive(ACTIVE).stream().map(mapper::toCompanyMasterVO).toList();
-		} catch (FlickzzDeskException e) {
-			throw e;
-		} catch (Exception e) {
-			log.error("Exception in listCompanies method in CompanyService");
-			throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
-		}
-	}
+            return businessPartners.stream().filter(role -> role.getIsBoth())
+                    .map(role -> mapper.toBusinessPartnerVO(role)).collect(Collectors.toList());
+        } catch (Exception e) {
+            log.error("Exception in listServiceProviderList method in CompanyService");
+            throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
+        }
+    }
 
-	public List<BusinessPartnerVO> listServiceProviderList(Long orgId) {
-		log.info(generateLog("listServiceProviderList", this.getClass().getName()));
-		try {
-
-			List<BusinessPartner> businessPartners = businessPartnerRepository.findActivePartnersByCompany(orgId,
-					ACTIVE);
-
-			businessPartners = businessPartners.stream().map(bp -> {
-
-				if (bp.getMappedCompany() != null && orgId == bp.getMappedCompany().getCompanyId()) {
-
-					CompanyMaster temp = bp.getCompany();
-
-					bp.setCompany(bp.getMappedCompany());
-					bp.setMappedCompany(temp);
-				}
-
-				return bp;
-			}).toList();
-
-			return businessPartners.stream().filter(role -> role.getIsBoth())
-					.map(role -> mapper.toBusinessPartnerVO(role)).collect(Collectors.toList());
-		} catch (Exception e) {
-			log.error("Exception in listServiceProviderList method in CompanyService");
-			throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
-		}
-	}
-
-	public CompanyMasterVO getCompanyInfoByUid(String uid) {
-		log.info(generateLog("getCompanyInfoByUid", this.getClass().getName()));
-		try {
-			CompanyMaster entity = companyMasterRepository.findByUidAndIsActive(uid, ACTIVE)
-					.orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
-							getDescription(DOES_NOT_EXIST.getDescription(), COMPANY)));
-			return mapper.toCompanyMasterVO(entity);
-		} catch (FlickzzDeskException e) {
-			throw e;
-		} catch (Exception e) {
-			log.error("Exception in getCompanyInfoByUid method in CompanyService");
-			throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
-		}
-	}
+    public CompanyMasterVO getCompanyInfoByUid(String uid) {
+        log.info(generateLog("getCompanyInfoByUid", this.getClass().getName()));
+        try {
+            CompanyMaster entity = companyMasterRepository.findByUidAndIsActive(uid, ACTIVE)
+                    .orElseThrow(() -> new FlickzzDeskException(DOES_NOT_EXIST,
+                            getDescription(DOES_NOT_EXIST.getDescription(), COMPANY)));
+            return mapper.toCompanyMasterVO(entity);
+        } catch (FlickzzDeskException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Exception in getCompanyInfoByUid method in CompanyService");
+            throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
+        }
+    }
 }

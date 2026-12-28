@@ -36,4 +36,5 @@ public class CompanyMasterRequestVO implements Serializable {
 	private String refNumber;
 	private Date refDate;
 	private List<Long> approverIds;
+	private List<Long> requirementIds;
 }
