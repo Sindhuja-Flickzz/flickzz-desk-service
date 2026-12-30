@@ -30,6 +30,14 @@ public class BusinessPartner {
 	@JoinColumn(name = "MAPPING_ID", foreignKey = @ForeignKey(name = "FK_COMPANY_ROLE_MAPPING_COMPANY"), nullable = false)
 	private CompanyMaster mappedCompany;
 
+	@ManyToMany
+	@JoinTable(name = "FD_BP_REQUIREMENT_MAPPING",
+			joinColumns = @JoinColumn(name = "BUSINESS_PARTNER_ID"),
+			inverseJoinColumns = @JoinColumn(name = "REQUIREMENT_ID"))
+	@OrderColumn(name = "REQUIREMENT_ORDER")
+	@Builder.Default
+	private List<RequirementMaster> requirements = new ArrayList<>();
+
 	@Builder.Default
 	@Column(name = "IS_SERVICE_PROVIDER")
 	private Boolean isServiceProvider = false;

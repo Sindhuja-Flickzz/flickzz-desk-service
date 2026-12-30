@@ -30,6 +30,7 @@ public class AgentMasterVO implements Serializable {
     private CityMasterVO city;
     private List<UserLanguageMappingVO> languages;
     private Boolean isActive;
+    private Boolean centralizedAccess;
     private Long createdBy;
     private Long updatedBy;
     private Boolean isCreatedByAdmin;

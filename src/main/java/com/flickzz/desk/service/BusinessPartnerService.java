@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
@@ -36,6 +37,9 @@ public class BusinessPartnerService {
 
     @Autowired
     BusinessPartnerRepository businessPartnerRepository;
+
+    @Autowired
+    RequirementMasterRepository requirementMasterRepository;
 
     @Autowired
     BPConfigurationRepository bPConfigurationRepository;
@@ -104,6 +108,7 @@ public class BusinessPartnerService {
     @Value("${ritm.other.status.color}")
     private String ritmOtherStatusColor;
 
+    @Transactional
     public BusinessPartnerVO createBusinessPartner(CompanyMasterRequestVO request) {
         log.info(generateLog("createBusinessPartner", this.getClass().getName()));
         try {
@@ -150,6 +155,7 @@ public class BusinessPartnerService {
             entity.setRefNo(request.getRefNumber());
             entity.setRefDate(request.getRefDate());
             entity.setVersion(newVersion.get());
+            entity.setRequirements(resolveRequirements(request.getRequirementIds()));
             businessPartnerRepository.save(entity);
 
             // Record CREATE audit
@@ -234,6 +240,26 @@ public class BusinessPartnerService {
             log.error("Exception in createBusinessPartner method in BusinessPartnerService", e);
             throw new FlickzzDeskException(DEFAULT_ERROR_CODE);
         }
+    }
+
+    private List<RequirementMaster> resolveRequirements(List<Long> requirementIds) {
+        if (requirementIds == null || requirementIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        if (requirementIds.stream().anyMatch(Objects::isNull)
+                || new HashSet<>(requirementIds).size() != requirementIds.size()) {
+            throw new FlickzzDeskException(INVALID_FIELD, "requirementIds");
+        }
+
+        List<RequirementMaster> requirements = requirementMasterRepository.findAllById(requirementIds);
+        if (requirements.size() != requirementIds.size()) {
+            throw new FlickzzDeskException(DOES_NOT_EXIST,
+                    getDescription(DOES_NOT_EXIST.getDescription(), "Requirement"));
+        }
+        Map<Long, RequirementMaster> requirementsById = requirements.stream()
+                .collect(Collectors.toMap(RequirementMaster::getRequirementId, requirement -> requirement));
+        return requirementIds.stream().map(requirementsById::get)
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     private Map<String, Object> buildBusinessPartnerSnapshot(BusinessPartner bp) {
@@ -2655,9 +2681,6 @@ public class BusinessPartnerService {
             BPAssignment assignment;
 
             if (existingAssignment.isPresent()) {
-//				assignment = existingAssignment.get();
-//				assignment.setIsActive(Boolean.TRUE);
-//				assignment.setUpdatedBy(request.getUpdatedBy());
                 throw new FlickzzDeskException(ALREADY_EXISTS,
                         getDescription(ALREADY_EXISTS.getDescription(), "Assignment for support group and sub category"));
             } else {

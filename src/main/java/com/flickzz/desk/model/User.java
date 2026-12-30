@@ -50,7 +50,7 @@ public class User {
 	@Column(name = "PHONE_CODE", length = 10)
 	private String phoneCode;
 
-	@Column(name = "PHONE_NUMBER", length = 20, unique = true, nullable = false)
+	@Column(name = "PHONE_NUMBER", length = 20, nullable = false)
 	private String phoneNumber;
 
 	@ManyToOne

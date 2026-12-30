@@ -31,7 +31,7 @@ public class AgentMaster {
     @Column(name = "MAIL_ID", nullable = false, length = 100)
     private String mailId;
 
-    @Column(name = "ACCESS_ID", nullable = false, length = 100)
+    @Column(name = "ACCESS_ID", length = 100)
     private String accessId;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -53,6 +53,10 @@ public class AgentMaster {
     @Builder.Default
     @Column(name = "IS_ACTIVE")
     private Boolean isActive = true;
+
+    @Builder.Default
+    @Column(name = "CENTRALIZED_ACCESS", nullable = false)
+    private Boolean centralizedAccess = false;
 
     @Column(name = "CREATED_BY", nullable = false)
     private Long createdBy;

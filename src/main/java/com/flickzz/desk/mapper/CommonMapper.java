@@ -12,7 +12,6 @@ import org.springframework.stereotype.Component;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Component
@@ -172,6 +171,7 @@ public class CommonMapper {
         vo.setMailId(agent.getMailId());
         vo.setAccessId(agent.getAccessId());
         vo.setDailyCapacity(agent.getDailyCapacity());
+        vo.setCentralizedAccess(agent.getCentralizedAccess());
         vo.setOrganization(toNoBackRefCompanyMasterVO(agent.getOrganization()));
         vo.setCalendar(toNoBackRefCalendarMasterVo(agent.getCalendarMaster()));
         vo.setPhoneCode(agent.getUser().getPhoneCode());
@@ -1255,7 +1255,20 @@ public class CommonMapper {
                 .isCreatedByAdmin(role.getIsCreatorAdmin()).updatedBy(role.getUpdatedBy())
                 .isUpdatedByAdmin(role.getIsUpdaterAdmin() != null ? role.getIsUpdaterAdmin() : false)
                 .callHorizon(role.getCallHorizon()).validFrom(role.getValidFrom()).validTo(role.getValidTo())
-                .refNo(role.getRefNo()).refDate(role.getRefDate()).build();
+                .refNo(role.getRefNo()).refDate(role.getRefDate())
+                .requirements(role.getRequirements() != null ? role.getRequirements().stream().map(this::toBPRequirementVO).toList() : null)
+                .build();
+    }
+
+    private RequirementMasterVO toBPRequirementVO(RequirementMaster requirementMaster) {
+        if (requirementMaster == null) {
+            return null;
+        }
+        return RequirementMasterVO.builder()
+                .requirementId(requirementMaster.getRequirementId())
+                .requirementName(requirementMaster.getRequirementName())
+                .requirementCode(requirementMaster.getRequirementCode())
+                .build();
     }
 
     public AgentPlantMappingVO toAgentPlantMappingVO(AgentPlantMapping agentPlantMapping) {
