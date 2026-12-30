@@ -20,7 +20,7 @@ public class RequirementRequestVO {
     private Integer minimumExperience;
     private Integer maximumExperience;
     private Integer numberOfResources;
-    private List<RequirementSkillRequestVO> skills;
+    private List<RequirementOpeningRequestVO> openings;
     private Long createdBy;
     private Long updatedBy;
     private Boolean isCreatorAdmin;

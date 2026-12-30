@@ -21,7 +21,7 @@ import lombok.ToString;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@ToString(exclude = {"company", "requirementSkills"})
+@ToString(exclude = {"company", "openings"})
 public class RequirementMaster {
 
     @Id
@@ -74,7 +74,7 @@ public class RequirementMaster {
 
     @Builder.Default
     @OneToMany(mappedBy = "requirement", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<RequirementSkillMapping> requirementSkills = new ArrayList<>();
+    private List<RequirementOpening> openings = new ArrayList<>();
 
     @PrePersist
     protected void onCreate() {

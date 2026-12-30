@@ -171,6 +171,7 @@ public class CommonMapper {
         vo.setMailId(agent.getMailId());
         vo.setAccessId(agent.getAccessId());
         vo.setDailyCapacity(agent.getDailyCapacity());
+        vo.setCentralizedAccess(agent.getCentralizedAccess());
         vo.setOrganization(toNoBackRefCompanyMasterVO(agent.getOrganization()));
         vo.setCalendar(toNoBackRefCalendarMasterVo(agent.getCalendarMaster()));
         vo.setPhoneCode(agent.getUser().getPhoneCode());

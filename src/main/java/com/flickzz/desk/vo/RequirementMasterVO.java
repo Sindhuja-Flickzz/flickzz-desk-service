@@ -21,5 +21,5 @@ public class RequirementMasterVO {
     private Integer maximumExperience;
     private Integer numberOfResources;
     private Boolean isActive;
-    private List<RequirementSkillVO> skills;
+    private List<RequirementOpeningVO> openings;
 }

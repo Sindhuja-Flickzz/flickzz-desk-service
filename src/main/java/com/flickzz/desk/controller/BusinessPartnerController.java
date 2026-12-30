@@ -3,9 +3,11 @@ package com.flickzz.desk.controller;
 import com.flickzz.desk.config.FlickzzDeskResponse;
 import com.flickzz.desk.service.BusinessPartnerService;
 import com.flickzz.desk.service.ConfigurationChangeService;
+import com.flickzz.desk.service.RequirementService;
 import com.flickzz.desk.vo.*;
 import com.flickzz.desk.vo.request.BpConfigRequestVO;
 import com.flickzz.desk.vo.request.CompanyMasterRequestVO;
+import com.flickzz.desk.vo.request.ManpowerAssignmentRequestVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +34,18 @@ public class BusinessPartnerController {
 
     @Autowired
     private ConfigurationChangeService configurationChangeService;
+
+    @Autowired
+    private RequirementService requirementService;
+
+    @PostMapping("/manpower/assign")
+    public ResponseEntity<FlickzzDeskResponse> assignManpower(@RequestBody ManpowerAssignmentRequestVO request) {
+        log.info(generateLog(ENTRY, this.getClass().getName()));
+        List<AgentMasterVO> response = requirementService.assignManpower(request);
+        log.info(generateLog(EXIT, this.getClass().getName()));
+        return handleSuccessResponse(CREATE_SUCCESS,
+                getDescription(CREATE_SUCCESS.getDescription(), "Manpower assignment"), response);
+    }
 
     @GetMapping("/config/change-request/{ccrId}")
     public ResponseEntity<FlickzzDeskResponse> getConfigurationChangeRequestById(@PathVariable Long ccrId) {

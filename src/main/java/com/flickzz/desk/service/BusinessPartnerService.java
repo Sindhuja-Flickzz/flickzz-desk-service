@@ -2681,9 +2681,6 @@ public class BusinessPartnerService {
             BPAssignment assignment;
 
             if (existingAssignment.isPresent()) {
-//				assignment = existingAssignment.get();
-//				assignment.setIsActive(Boolean.TRUE);
-//				assignment.setUpdatedBy(request.getUpdatedBy());
                 throw new FlickzzDeskException(ALREADY_EXISTS,
                         getDescription(ALREADY_EXISTS.getDescription(), "Assignment for support group and sub category"));
             } else {
