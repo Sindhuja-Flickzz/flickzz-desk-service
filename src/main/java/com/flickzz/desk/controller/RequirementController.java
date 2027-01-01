@@ -2,15 +2,11 @@ package com.flickzz.desk.controller;
 
 import com.flickzz.desk.config.FlickzzDeskResponse;
 import com.flickzz.desk.service.RequirementService;
-import com.flickzz.desk.vo.AgentRequirementValidationVO;
-import com.flickzz.desk.vo.BusinessPartnerCompanyVO;
-import com.flickzz.desk.vo.RequirementMasterVO;
-import com.flickzz.desk.vo.request.AgentRequirementValidationRequestVO;
-import com.flickzz.desk.vo.request.RequirementBusinessPartnerRequestVO;
-import com.flickzz.desk.vo.request.RequirementRequestVO;
-import com.flickzz.desk.vo.request.RequirementStatusRequestVO;
+import com.flickzz.desk.vo.*;
+import com.flickzz.desk.vo.request.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -83,6 +79,15 @@ public class RequirementController {
                 getDescription(FETCH_SUCCESS.getDescription(), "Active Requirements"), response);
     }
 
+    @GetMapping("/list/bp/requirements/{orgId}")
+    public ResponseEntity<FlickzzDeskResponse> getRequirementsFromActiveBusinessPartners(@PathVariable Long orgId) {
+        log.info(generateLog(ENTRY, this.getClass().getName()));
+        List<RequirementMasterVO> response = requirementService.getBpRequirements(orgId);
+        log.info(generateLog(EXIT, this.getClass().getName()));
+        return handleSuccessResponse(FETCH_SUCCESS,
+                getDescription(FETCH_SUCCESS.getDescription(), "Business Partner Requirements"), response);
+    }
+
     @PostMapping("/status/change")
     public ResponseEntity<FlickzzDeskResponse> changeRequirementStatus(
             @RequestBody RequirementStatusRequestVO request) {
@@ -112,13 +117,64 @@ public class RequirementController {
                 getDescription(FETCH_SUCCESS.getDescription(), "Business Partner Company"), response);
     }
 
-    @PostMapping("/validate-agent")
-    public ResponseEntity<FlickzzDeskResponse> validateAgentForRequirement(
-            @RequestBody AgentRequirementValidationRequestVO request) {
+    @PostMapping("/validate/resources")
+    public ResponseEntity<FlickzzDeskResponse> validateAgentsForOpenings(
+            @RequestBody AgentOpeningsValidationRequestVO request) {
         log.info(generateLog(ENTRY, this.getClass().getName()));
-        List<AgentRequirementValidationVO> response = requirementService.validateAgentForRequirement(request);
+        List<OpeningAgentsValidationVO> response = requirementService.validateAgentsForOpenings(request);
         log.info(generateLog(EXIT, this.getClass().getName()));
         return handleSuccessResponse(FETCH_SUCCESS,
-                getDescription(FETCH_SUCCESS.getDescription(), "Agent requirement validation"), response);
+                getDescription(FETCH_SUCCESS.getDescription(), "Opening agent validation"), response);
+    }
+
+    @PostMapping("/propose")
+    public ResponseEntity<FlickzzDeskResponse> proposeAgentsForOpenings(
+            @RequestBody AgentOpeningsValidationRequestVO request) {
+        log.info(generateLog(ENTRY, this.getClass().getName()));
+        List<OpeningAgentsValidationVO> response = requirementService.proposeAgentsForOpenings(request);
+        log.info(generateLog(EXIT, this.getClass().getName()));
+        return handleSuccessResponse(CREATE_SUCCESS,
+                getDescription(CREATE_SUCCESS.getDescription(), "Resource proposals"), response);
+    }
+
+    @PostMapping("/get/partner/openings")
+    public ResponseEntity<FlickzzDeskResponse> getRequirementOpenings(
+            @RequestBody RequirementProposalRequestVO request) {
+        log.info(generateLog(ENTRY, this.getClass().getName()));
+        Page<RequirementOpeningVO> response = requirementService.getRequirementOpenings(
+                request.getPartnerOrgId(), request.getRequirementId(), request.getSearch(),
+                request.getPage() == null ? 0 : request.getPage(),
+                request.getSize() == null ? 10 : request.getSize());
+        log.info(generateLog(EXIT, this.getClass().getName()));
+        return handleSuccessResponse(FETCH_SUCCESS,
+                getDescription(FETCH_SUCCESS.getDescription(), "Resource proposals"), response);
+    }
+
+    @GetMapping("/get/partner/proposed-requirements/{partnerOrgId}")
+    public ResponseEntity<FlickzzDeskResponse> getProposedRequirements(
+            @PathVariable Long partnerOrgId,
+            @RequestParam(required = false) String requirementCode,
+            @RequestParam(required = false) String partnerCompany,
+            @RequestParam(required = false) String proposedBy,
+            @RequestParam(required = false) String requirementName,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        log.info(generateLog(ENTRY, this.getClass().getName()));
+        Page<ProposedRequirementVO> response = requirementService.getProposedRequirements(
+                partnerOrgId, requirementCode, partnerCompany, proposedBy, requirementName, search, page, size);
+        log.info(generateLog(EXIT, this.getClass().getName()));
+        return handleSuccessResponse(FETCH_SUCCESS,
+                getDescription(FETCH_SUCCESS.getDescription(), "Proposed requirements"), response);
+    }
+
+    @PostMapping("/get/partner/proposals")
+    public ResponseEntity<FlickzzDeskResponse> getOpeningProposals(
+            @RequestBody OpeningProposalsRequestVO request) {
+        log.info(generateLog(ENTRY, this.getClass().getName()));
+        Page<RequirementResourceProposalVO> response = requirementService.getOpeningProposals(request);
+        log.info(generateLog(EXIT, this.getClass().getName()));
+        return handleSuccessResponse(FETCH_SUCCESS,
+                getDescription(FETCH_SUCCESS.getDescription(), "Opening resource proposals"), response);
     }
 }

@@ -136,7 +136,7 @@ public class RoleService {
             return objectMapper.writeValueAsString(snapshot);
         } catch (Exception e) {
             log.error("Unable to serialize role audit snapshot", e);
-            return null;
+            throw new IllegalStateException("Unable to serialize role audit snapshot", e);
         }
     }
 

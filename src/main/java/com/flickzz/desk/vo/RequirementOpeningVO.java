@@ -19,4 +19,5 @@ public class RequirementOpeningVO {
     private Integer yearsOfExperience;
     private Integer requiredResourceCount;
     private Long personResponsibleAgentId;
+    private Integer proposalCount;
 }
